@@ -20,6 +20,10 @@ firestore-debug.log
 ui-debug.log
 *-debug.log
 .firebaserc.local
+functions/data/
+functions/.secret.local
+functions/.env
+functions/.env.*
 
 # Antigravity / Gemini local state (mantiene .agents/ versionado)
 .gemini/

@@ -109,6 +109,30 @@ export async function syncCatalogToEmulator({
   };
 }
 
+function resolveProductionProjectId(rootDir = ROOT_DIR) {
+  const projectFlagIdx = process.argv.indexOf('--project');
+  if (projectFlagIdx !== -1 && process.argv[projectFlagIdx + 1]) {
+    return process.argv[projectFlagIdx + 1].trim();
+  }
+  const envCandidate =
+    process.env.GCLOUD_PROJECT ||
+    process.env.GOOGLE_CLOUD_PROJECT ||
+    process.env.PUBLIC_FIREBASE_PROJECT_ID ||
+    '';
+  if (envCandidate && !envCandidate.startsWith('demo-')) {
+    return envCandidate.trim();
+  }
+  const rcPath = path.join(rootDir, '.firebaserc');
+  if (fs.existsSync(rcPath)) {
+    const rc = JSON.parse(fs.readFileSync(rcPath, 'utf8'));
+    const fallback = rc?.projects?.production || rc?.projects?.default || '';
+    if (fallback && !fallback.startsWith('demo-')) {
+      return fallback;
+    }
+  }
+  return '';
+}
+
 async function main() {
   const emulatorHost = process.env.FIRESTORE_EMULATOR_HOST;
   if (emulatorHost) {
@@ -129,8 +153,12 @@ async function main() {
   );
   const { getFirestore } = requireFromFunctions('firebase-admin/firestore');
 
+  const projectId = resolveProductionProjectId(ROOT_DIR);
   if (getApps().length === 0) {
-    initializeApp({ credential: applicationDefault() });
+    initializeApp({
+      credential: applicationDefault(),
+      ...(projectId ? { projectId } : {}),
+    });
   }
   const db = getFirestore();
   const { catalog, sha256 } = loadCanonicalCatalog(ROOT_DIR);
@@ -158,7 +186,7 @@ async function main() {
 
   await batch.commit();
   console.log(
-    `[PASS] Catálogo v${catalog.schema_version} sincronizado en Cloud Firestore (${catalog.modules.length} módulos, sha256=${sha256.slice(0, 12)}).`
+    `[PASS] Catálogo v${catalog.schema_version} sincronizado en Cloud Firestore (${projectId || 'proyecto ADC'}): ${catalog.modules.length} módulos, sha256=${sha256.slice(0, 12)}.`
   );
 }
 

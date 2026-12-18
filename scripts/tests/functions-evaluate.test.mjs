@@ -198,4 +198,31 @@ describe('Firebase Function v2: evaluateChallenge', () => {
     assert.equal(res.body.evaluation.score_0_100, 92);
     assert.equal(res.body.evaluation.model, 'gemini-3.5-flash-lite');
   });
+
+  it('falla cerrado con 503 en producción cuando falta GEMINI_API_KEY', async () => {
+    const handler = createEvaluateChallengeHandler({
+      verifyIdToken: async () => ({ uid: 'user-prd' }),
+      catalog,
+      getApiKey: () => '',
+      allowOfflineFallback: false,
+    });
+
+    const res = createMockRes();
+    await handler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer valid' },
+        body: {
+          module_id: 'M01',
+          challenge_id: 'CH-M01-PM1',
+          response_text:
+            'Diagnóstico de producción con staggered rollout, backoff con jitter y desacople de telemetría.',
+        },
+      },
+      res
+    );
+
+    assert.equal(res.statusCode, 503);
+    assert.match(res.body.error, /GEMINI_API_KEY/);
+  });
 });

@@ -176,6 +176,8 @@ export function createEvaluateChallengeHandler({
   saveSubmission = null,
   getApiKey = () => process.env.GEMINI_API_KEY || '',
   getModel = () => process.env.GEMINI_MODEL || DEFAULT_EVAL_MODEL,
+  allowOfflineFallback = process.env.FUNCTIONS_EMULATOR === 'true' ||
+    !process.env.K_SERVICE,
   fetchImpl = globalThis.fetch,
 }) {
   return async function handleEvaluateChallenge(req, res) {
@@ -229,21 +231,29 @@ export function createEvaluateChallengeHandler({
 
     try {
       const apiKey = getApiKey();
-      const evaluation =
-        apiKey && apiKey.trim().length > 0
-          ? await callGeminiEvaluation({
-              mod: context.mod,
-              challenge: context.challenge,
-              responseText: response_text,
-              apiKey,
-              model: getModel(),
-              fetchImpl,
-            })
-          : runOfflineRubricEvaluation({
-              mod: context.mod,
-              challenge: context.challenge,
-              responseText: response_text,
-            });
+      const hasApiKey = Boolean(apiKey && apiKey.trim().length > 0);
+      if (!hasApiKey && !allowOfflineFallback) {
+        res.status(503).json({
+          error:
+            'El evaluador IA no está configurado en el servidor (falta el secreto GEMINI_API_KEY).',
+        });
+        return;
+      }
+
+      const evaluation = hasApiKey
+        ? await callGeminiEvaluation({
+            mod: context.mod,
+            challenge: context.challenge,
+            responseText: response_text,
+            apiKey,
+            model: getModel(),
+            fetchImpl,
+          })
+        : runOfflineRubricEvaluation({
+            mod: context.mod,
+            challenge: context.challenge,
+            responseText: response_text,
+          });
 
       if (saveSubmission) {
         await saveSubmission(decodedToken.uid, {
