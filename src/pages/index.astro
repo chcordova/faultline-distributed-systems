@@ -48,17 +48,30 @@ const totalReferences = modules.reduce(
           Domina la arquitectura de producción en 6 bloques progresivos —de <strong>Fundamentos</strong> a <strong>Práctica Senior</strong> y <strong>Criterio Staff</strong>—, analizando incidentes reales, contrastando <em>trade-offs</em> y resolviendo retos evaluados por IA.
         </p>
 
-        <!-- 1-Line Study Flow Orientation -->
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400 pt-1">
-          <span class="font-semibold text-slate-700 dark:text-slate-200">Cómo funciona:</span>
-          <span>1. Estudia por profundidad</span>
-          <span aria-hidden="true">→</span>
-          <span>2. Analiza incidentes reales</span>
-          <span aria-hidden="true">→</span>
-          <span>3. Contrasta decisiones</span>
-          <span aria-hidden="true">→</span>
-          <span>4. Practica en el laboratorio IA</span>
-        </div>
+        <!-- 4-Step Method Stepper -->
+        <ol
+          aria-label="Cómo funciona FaultLine"
+          class="flex flex-wrap items-center gap-x-2.5 gap-y-2 pt-2 text-xs text-slate-600 dark:text-slate-300"
+        >
+          {[
+            { num: '1', label: 'Domina el fundamento' },
+            { num: '2', label: 'Investiga fallos reales' },
+            { num: '3', label: 'Evalúa trade-offs' },
+            { num: '4', label: 'Resuelve retos con IA' },
+          ].map((step, idx) => (
+            <li class="inline-flex items-center gap-1.5">
+              {idx > 0 && (
+                <span aria-hidden="true" class="text-slate-300 dark:text-slate-700 mr-1">
+                  →
+                </span>
+              )}
+              <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-50 dark:bg-sky-500/15 border border-indigo-200 dark:border-sky-400/30 font-mono text-[10px] font-bold text-indigo-700 dark:text-sky-300">
+                {step.num}
+              </span>
+              <span class="font-medium">{step.label}</span>
+            </li>
+          ))}
+        </ol>
       </div>
 
       <!-- Smart Continue Studying Card -->
