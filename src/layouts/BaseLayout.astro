@@ -1,10 +1,44 @@
 ---
+import { execSync } from 'node:child_process';
 import { getCollection } from 'astro:content';
+import pkg from '../../package.json';
+import catalog from '../../data/syllabus-booster.json';
 import {
   buildGlobalSearchIndex,
   formatModuleNumber,
 } from '../lib/content/displayHelpers';
 import '../styles/global.css';
+
+function getGitShortSha(): string {
+  try {
+    return execSync('git rev-parse --short HEAD', {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
+const appVersion = `v${pkg.version}`;
+const catalogVersion = catalog.schema_version;
+const gitSha = getGitShortSha();
+const buildDate = new Date();
+const buildYear = buildDate.getUTCFullYear();
+const buildMonthYear = new Intl.DateTimeFormat('es-ES', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+  .format(buildDate)
+  .replace(/\./g, '');
+const buildTooltip = [
+  `Build ${appVersion}`,
+  gitSha ? `commit ${gitSha}` : '',
+  `Catálogo v${catalogVersion}`,
+]
+  .filter(Boolean)
+  .join(' · ');
 
 interface Props {
   title: string;
@@ -284,8 +318,8 @@ const searchIndex = buildGlobalSearchIndex(allModules);
         <div class="max-w-5xl mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <p class="text-center sm:text-left">
             <strong class="font-semibold text-slate-800 dark:text-slate-200">FaultLine</strong>
-            <span class="mx-1.5 text-slate-300 dark:text-slate-700">·</span>
-            Creado por{' '}
+            <span class="mx-1.5 text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+            <span>© {buildYear}</span>{' '}
             <a
               href="https://github.com/chcordova"
               target="_blank"
@@ -296,7 +330,16 @@ const searchIndex = buildGlobalSearchIndex(allModules);
             </a>
           </p>
 
-          <div class="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1 text-[11px]">
+          <div class="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1.5 text-[11px]">
+            <span
+              title={buildTooltip}
+              class="inline-flex items-center gap-1.5 font-mono text-[10.5px] px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700/80 bg-slate-100/80 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300"
+            >
+              <span>{appVersion}</span>
+              <span class="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+              <span class="font-sans">Act. {buildMonthYear}</span>
+            </span>
+            <span class="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
             <a
               href="https://github.com/chcordova/faultline-distributed-systems"
               target="_blank"
@@ -306,7 +349,7 @@ const searchIndex = buildGlobalSearchIndex(allModules);
               <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
               </svg>
-              <span>Repositorio en GitHub ↗</span>
+              <span>GitHub ↗</span>
             </a>
             <span class="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
             <span class="text-slate-500 dark:text-slate-400">
