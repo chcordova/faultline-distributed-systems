@@ -34,21 +34,21 @@ export const LOCALE_TERMINOLOGY: Record<SupportedLocale, LocaleTerminology> = {
       {
         key: 'level_2',
         num: '2',
-        short: 'Ingeniería Senior',
-        label: 'Ingeniería Senior · Operación y trampas reales',
+        short: 'Ingeniería en Producción',
+        label: 'Ingeniería en Producción · Operación y trampas reales',
         desc: 'Configura, opera y previene errores sutiles de producción en protocolos, motores de datos, cachés y orquestadores.',
       },
       {
         key: 'level_3',
         num: '3',
-        short: 'Diseño de Arquitecto',
-        label: 'Diseño de Arquitecto · Trade-offs y diseño bajo fallo',
+        short: 'Arquitectura de Sistemas',
+        label: 'Arquitectura de Sistemas · Trade-offs y diseño bajo fallo',
         desc: 'Argumenta ganancias, costos operativos y diseña ante fallos parciales, particiones, lag y bucles metaestables.',
       },
     ],
     compareAllLabel: 'Ver los 3',
     compareAllDesc:
-      'Vista comparativa completa: Fundamentos, Ingeniería Senior y Diseño de Arquitecto lado a lado.',
+      'Vista comparativa completa: Fundamentos, Ingeniería en Producción y Arquitectura de Sistemas lado a lado.',
   },
   en: {
     audienceBadge: 'From Senior to Staff Architect',
