@@ -1,0 +1,26 @@
+{
+  "description": "Ground truth esperado para la suite adversarial de auditoría semántica (Fase 3).",
+  "cases": [
+    {
+      "fixture": "scripts/fixtures/ai-eval/01-clean-module.fixture.mdx",
+      "expected_rules": [],
+      "max_findings": 0
+    },
+    {
+      "fixture": "scripts/fixtures/ai-eval/02-draft-as-standard-prose.fixture.mdx",
+      "expected_rules": ["GOV-DRAFT-PROSE"]
+    },
+    {
+      "fixture": "scripts/fixtures/ai-eval/03-secondary-source-citation.fixture.mdx",
+      "expected_rules": ["GOV-PRIMARY-SOURCES"]
+    },
+    {
+      "fixture": "scripts/fixtures/ai-eval/04-scope-overlap-violation.fixture.mdx",
+      "expected_rules": ["GOV-SCOPE-BOUNDARY"]
+    },
+    {
+      "fixture": "scripts/fixtures/ai-eval/05-frontmatter-body-mismatch.fixture.mdx",
+      "expected_rules": ["GOV-BODY-PARITY", "GOV-METRIC-CONTEXT"]
+    }
+  ]
+}

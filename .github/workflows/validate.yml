@@ -34,5 +34,11 @@ jobs:
       - name: Validate Dev Container configuration
         run: npm run validate:devcontainer
 
+      - name: Verify AI audit adversarial fixtures (mock mode)
+        run: npm run audit:ai:fixtures
+
+      - name: Run deterministic semantic governance audit on M01-M06
+        run: npm run audit:ai:mock
+
       - name: Run validator test suite
         run: npm test

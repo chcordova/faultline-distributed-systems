@@ -1,0 +1,54 @@
+---
+module_id: "M01"
+title: "[AI-EVAL] Invasión de frontera out_of_scope"
+goal: "[AI-EVAL] Verificar detección de contenido que invade explícitamente un tema declarado en out_of_scope."
+status: "fixture"
+scope_boundaries:
+  in_scope:
+    - "Contrato HTTP de idempotencia en APIs"
+  out_of_scope:
+    - "Transactional Outbox y CDC lógico sobre WAL"
+axes:
+  - axis_id: "M01-A1"
+    title: "Idempotencia en contratos HTTP"
+    level_1: "Define contratos idempotentes en borde."
+    level_2: "Implementa fingerprinting de payload."
+    level_3: "Gestiona retención y concurrencia en vuelo."
+tradeoff_cards:
+  - card_id: "TO-M01-01"
+    title: "Idempotencia estricta vs. simple"
+    decision: "Elegir registro de llaves o ejecución directa."
+    options:
+      - "Idempotencia estricta"
+      - "Ejecución simple"
+    gains:
+      - "Evita cobros duplicados"
+    costs:
+      - "Persistencia adicional de llaves"
+    when_to_choose: "Siempre en pagos."
+challenges:
+  - challenge_id: "CH-M01-PM1"
+    type: "post-mortem"
+    title: "Tormenta de reintentos en borde"
+    scenario: "Reintentos sin jitter saturan el gateway."
+    incident_id: "INC-EVAL-SCOPE-01"
+    deliverables:
+      - "Estrategia de backoff con jitter"
+incidents:
+  - "INC-EVAL-SCOPE-01"
+references:
+  - id: "RFC-9110"
+    title: "RFC 9110: HTTP Semantics"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "R. Fielding et al. (2022), IETF RFC 9110"
+    url: "https://datatracker.ietf.org/doc/rfc9110/"
+---
+
+# M01 — Invasión de alcance
+
+## Eje `M01-A1`, tarjeta `TO-M01-01`, reto `CH-M01-PM1` e incidente `INC-EVAL-SCOPE-01`
+
+## Implementación profunda de Transactional Outbox y CDC lógico sobre WAL
+
+En esta sección principal diseñamos tablas de Transactional Outbox y configuramos conectores de CDC lógico sobre WAL paso a paso dentro de M01.

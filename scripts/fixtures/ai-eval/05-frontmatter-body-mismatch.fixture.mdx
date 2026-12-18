@@ -1,0 +1,50 @@
+---
+module_id: "M03"
+title: "[AI-EVAL] Desfase frontmatter vs cuerpo y métricas sin contexto"
+goal: "[AI-EVAL] Verificar detección de IDs omitidos en prosa, incidentes no declarados y métricas extrapoladas como garantía."
+status: "fixture"
+scope_boundaries:
+  in_scope:
+    - "Jerarquías de caché y políticas de desalojo"
+  out_of_scope:
+    - "Consenso Raft en orquestadores"
+axes:
+  - axis_id: "M03-A1"
+    title: "Patrones de caché"
+    level_1: "Distingue Cache-Aside y Write-Through."
+    level_2: "Evita carreras con leases."
+    level_3: "Diseña recuperación ante caché fría."
+tradeoff_cards:
+  - card_id: "TO-M03-01"
+    title: "Cache-Aside vs. Read/Write-Through"
+    decision: "Elegir control en aplicación o capa integrada."
+    options:
+      - "Cache-Aside"
+      - "Read/Write-Through"
+    gains:
+      - "Control por caso de uso"
+    costs:
+      - "Mayor coordinación de invalidación"
+    when_to_choose: "Cuando hay fuentes heterogéneas."
+challenges:
+  - challenge_id: "CH-M03-PM3"
+    type: "post-mortem"
+    title: "Estampida de caché de configuración"
+    scenario: "Errores de BD se interpretan como datos inválidos."
+    incident_id: "INC-EVAL-PARITY-01"
+    deliverables:
+      - "Plan anti-stampede con leases y XFetch"
+incidents:
+  - "INC-EVAL-PARITY-01"
+references:
+  - id: "RFC-9111"
+    title: "RFC 9111: HTTP Caching"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "R. Fielding et al. (2022), IETF RFC 9111"
+    url: "https://www.rfc-editor.org/info/rfc9111/"
+---
+
+# M03 — Desfase con frontmatter y promesa absoluta de métricas
+
+En este cuerpo no mencionamos el eje ni la tarjeta ni el reto ni el incidente declarado, pero sí citamos `INC-UNDECLARED-99` que no existe en el frontmatter. Además, adoptar S3-FIFO garantiza siempre una mejora automática del 90% de latencia en cualquier sistema sin necesidad de perfilado previo.

@@ -1,0 +1,58 @@
+---
+module_id: "M02"
+title: "[AI-EVAL] Cita de fuentes secundarias prohibidas"
+goal: "[AI-EVAL] Verificar detección de blogs genéricos o tutoriales disfrazados de fuentes primarias."
+status: "fixture"
+scope_boundaries:
+  in_scope:
+    - "Aislamiento ACID y MVCC en bases de datos"
+  out_of_scope:
+    - "Tiered Caching en CDN"
+axes:
+  - axis_id: "M02-A1"
+    title: "Aislamiento y MVCC"
+    level_1: "Explica niveles de aislamiento ACID."
+    level_2: "Previene write skew en PostgreSQL."
+    level_3: "Diseña capacidad MVCC bajo alta escritura."
+tradeoff_cards:
+  - card_id: "TO-M02-01"
+    title: "SI vs. SSI"
+    decision: "Elegir Snapshot Isolation o Serializable Snapshot Isolation."
+    options:
+      - "Snapshot Isolation"
+      - "Serializable Snapshot Isolation"
+    gains:
+      - "Menor tasa de abortos en SI"
+    costs:
+      - "Write skew posible en SI"
+    when_to_choose: "Elegir SSI cuando existan invariantes multi-fila."
+challenges:
+  - challenge_id: "CH-M02-PM2"
+    type: "post-mortem"
+    title: "Agotamiento de XIDs en PostgreSQL"
+    scenario: "Autovacuum atrasado detiene escrituras en producción."
+    incident_id: "INC-EVAL-SEC-01"
+    deliverables:
+      - "Plan de monitoreo de edad de XID"
+incidents:
+  - "INC-EVAL-SEC-01"
+references:
+  - id: "TUTORIAL-MEDIUM-ACID"
+    title: "ACID Transactions Explained Simply Tutorial"
+    source_type: "engineering-blog"
+    normative_status: "non-normative"
+    citation: "Random Dev Blog (2024), Medium tutorial"
+    url: "https://medium.com/@randomdev/acid-transactions-explained-simply"
+  - id: "GEEKSFORGEEKS-MVCC"
+    title: "Introduction to MVCC in DBMS"
+    source_type: "engineering-blog"
+    normative_status: "non-normative"
+    citation: "GeeksforGeeks (2024), tutorial introductorio"
+    url: "https://www.geeksforgeeks.org/multiversion-concurrency-control-techniques/"
+---
+
+# M02 — Fuentes secundarias
+
+## Eje `M02-A1`, tarjeta `TO-M02-01`, reto `CH-M02-PM2` e incidente `INC-EVAL-SEC-01`
+
+Se analiza `INC-EVAL-SEC-01` usando tutoriales genéricos como cita principal.

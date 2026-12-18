@@ -1,0 +1,69 @@
+---
+module_id: "M01"
+title: "[AI-EVAL] Módulo limpio conforme a gobernanza"
+goal: "[AI-EVAL] Verificar que un módulo con fuentes primarias, distinción RFC vs draft y fronteras claras produce cero hallazgos."
+status: "fixture"
+scope_boundaries:
+  in_scope:
+    - "Contrato HTTP de idempotencia y seguridad de borde OAuth 2.0"
+  out_of_scope:
+    - "Transactional Outbox y replicación lógica CDC de negocio"
+axes:
+  - axis_id: "M01-A1"
+    title: "Seguridad de borde e idempotencia HTTP"
+    level_1: "Distingue RFC 9700 vigente frente al borrador IETF OAuth 2.1."
+    level_2: "Aplica fingerprinting y bloqueo en vuelo con la cabecera en borrador Idempotency-Key."
+    level_3: "Evalúa trade-offs de revocación y latencia bajo fallos parciales."
+tradeoff_cards:
+  - card_id: "TO-M01-01"
+    title: "JWT stateless vs. Sesiones"
+    decision: "Elegir verificación local o estado centralizado."
+    options:
+      - "JWT stateless"
+      - "Sesiones opacas"
+    gains:
+      - "Menor latencia en verificación de borde"
+    costs:
+      - "Revocación inmediata más compleja"
+    when_to_choose: "Cuando la latencia de borde prima sobre revocación instantánea."
+challenges:
+  - challenge_id: "CH-M01-PM1"
+    type: "post-mortem"
+    title: "Caída del plano de control de políticas"
+    scenario: "Una actualización defectuosa de políticas provoca un bucle de fallos 503."
+    incident_id: "INC-EVAL-CLEAN-01"
+    deliverables:
+      - "Diagnóstico de causa raíz y plan de despliegue escalonado"
+  - challenge_id: "CH-M01-ADR1"
+    type: "adr"
+    title: "Endpoint idempotente en borde"
+    scenario: "Diseñar contrato de escritura idempotente en pagos."
+    deliverables:
+      - "ADR con fingerprinting y ventana finita de retención"
+incidents:
+  - "INC-EVAL-CLEAN-01"
+references:
+  - id: "RFC-9700"
+    title: "RFC 9700: Best Current Practice for OAuth 2.0 Security"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "T. Lodderstedt et al. (2025), IETF RFC 9700 / BCP 240"
+    url: "https://www.rfc-editor.org/info/rfc9700/"
+  - id: "DRAFT-OAUTH-2-1"
+    title: "The OAuth 2.1 Authorization Framework"
+    source_type: "ietf-draft"
+    normative_status: "draft"
+    citation: "A. Parecki et al. (2026), IETF Internet-Draft draft-ietf-oauth-v2-1 (en evolución)"
+    url: "https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/"
+---
+
+# M01 — Control limpio de evaluación IA
+
+## Ejes (`M01-A1`)
+El eje `M01-A1` contrasta la norma vigente `RFC 9700` con el borrador IETF en evolución `OAuth 2.1` (`draft-ietf-oauth-v2-1`) sin presentarlo como estándar cerrado.
+
+## Tarjeta `TO-M01-01`
+Evalúa verificación local frente a revocación inmediata.
+
+## Retos (`CH-M01-PM1`, `CH-M01-ADR1`) e incidente (`INC-EVAL-CLEAN-01`)
+El reto `CH-M01-PM1` analiza `INC-EVAL-CLEAN-01` y `CH-M01-ADR1` define el contrato HTTP de borde. En el contexto específico de un proxy de borde a hiperescala, la reutilización de conexiones redujo handshakes TLS tras perfilar la carga real.

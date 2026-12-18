@@ -14,5 +14,6 @@ Guía rápida de orientación para agentes en este repositorio.
   - `npm run validate:schemas` — validación de estructura, schemas AJV 2020-12, invariantes cross-MDX y paridad MDX↔JSON.
   - `npm run lint:mdx` — validación enfocada en frontmatter MDX e invariantes cross-MDX.
   - `npm run validate:devcontainer` — validación estática de `.devcontainer/Dockerfile` y `devcontainer.json`.
+  - `npm run audit:ai:fixtures` / `npm run audit:ai:mock` / `npm run audit:ai` — auditoría semántica automática (fixtures adversariales, modo determinista y modo *live* Gemini vía `GEMINI_API_KEY`).
   - `npm test` — suite de pruebas automatizadas (`node --test`).
   - `npm run build` — build estático de Astro.

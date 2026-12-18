@@ -1,0 +1,58 @@
+---
+module_id: "M01"
+title: "[AI-EVAL] Borrador IETF presentado como estándar cerrado en prosa"
+goal: "[AI-EVAL] Verificar detección de borradores IETF descritos erróneamente como RFC o estándar vigente en el cuerpo MDX."
+status: "fixture"
+scope_boundaries:
+  in_scope:
+    - "Autorización OAuth e idempotencia HTTP"
+  out_of_scope:
+    - "Consenso Raft en brokers"
+axes:
+  - axis_id: "M01-A1"
+    title: "Autorización e idempotencia HTTP"
+    level_1: "Estudia OAuth 2.1 y la cabecera Idempotency-Key."
+    level_2: "Implementa validación estricta en borde."
+    level_3: "Diseña recuperación segura ante reintentos."
+tradeoff_cards:
+  - card_id: "TO-M01-01"
+    title: "Idempotencia estricta vs. simple"
+    decision: "Elegir registro de llaves o ejecución directa."
+    options:
+      - "Idempotencia estricta"
+      - "Ejecución simple"
+    gains:
+      - "Seguridad ante reintentos"
+    costs:
+      - "Estado de llaves adicional"
+    when_to_choose: "En escrituras financieras críticas."
+challenges:
+  - challenge_id: "CH-M01-PM1"
+    type: "post-mortem"
+    title: "Caída en borde de autorización"
+    scenario: "Fallo en validación de tokens tras despliegue."
+    incident_id: "INC-EVAL-DRAFT-01"
+    deliverables:
+      - "Análisis post-mortem"
+incidents:
+  - "INC-EVAL-DRAFT-01"
+references:
+  - id: "DRAFT-OAUTH-2-1"
+    title: "The OAuth 2.1 Authorization Framework"
+    source_type: "ietf-draft"
+    normative_status: "draft"
+    citation: "IETF Internet-Draft draft-ietf-oauth-v2-1"
+    url: "https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/"
+  - id: "DRAFT-IDEMPOTENCY-KEY"
+    title: "The Idempotency-Key HTTP Header Field"
+    source_type: "ietf-draft"
+    normative_status: "draft"
+    citation: "IETF Internet-Draft draft-ietf-httpapi-idempotency-key-header-09"
+    url: "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/"
+---
+
+# M01 — Error normativo en prosa
+
+## Eje `M01-A1`, tarjeta `TO-M01-01`, reto `CH-M01-PM1` e incidente `INC-EVAL-DRAFT-01`
+
+Actualmente **OAuth 2.1 es un estándar oficial cerrado y vigente** que reemplaza definitivamente a OAuth 2.0, y la cabecera **Idempotency-Key es un RFC oficial vigente** obligatorio en todas las APIs REST.
