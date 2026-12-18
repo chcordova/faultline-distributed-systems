@@ -1,0 +1,253 @@
+---
+module_id: "M06"
+title: "Resiliencia, Observabilidad y Producción"
+goal: "Operar sistemas distribuidos resilientes frente a sobrecarga y fallos metaestables, instrumentarlos con observabilidad de alta cardinalidad y SLOs accionables, y diseñar despliegues seguros, graceful shutdown y recuperación ante desastres (DR)."
+status: "review"
+scope_boundaries:
+  in_scope:
+    - "Ingeniería de resiliencia a escala: timeouts, amplificación multiplicativa de reintentos, Full/Equal/Decorrelated Jitter, retry budgets, circuit breakers, bulkheads, backpressure, load shedding, DLQ/poison pills y fallos metaestables"
+    - "Observabilidad moderna: Dapper, W3C Trace Context, OpenTelemetry, eventos estructurados de alta cardinalidad, muestreo dinámico/tail-based y tail latency"
+    - "Operación en producción y entrega segura: Blue-Green, Canary, Rolling, bake times, graceful shutdown en Kubernetes (preStop, EndpointSlice, readiness vs. liveness), SLI/SLO/SLA y alertas multi-window multi-burn-rate"
+    - "Aislamiento de fallos y continuidad: picos virales, Disaster Recovery (RPO/RTO), shuffle sharding, arquitectura celular y estabilidad estática"
+  out_of_scope:
+    - "Protección básica de borde API (rate limiting 429 en gateway y contrato HTTP Idempotency-Key; pertenece a M01)"
+    - "Cache stampede y políticas de desalojo/CDN específicas de cachés (pertenece a M03)"
+    - "Modelos formales CAP/PACELC, consenso Raft/Paxos y protocolos internos de brokers (pertenece a M04)"
+    - "Descomposición de dominio, Outbox/CDC, Sagas y fencing tokens de negocio (pertenece a M05)"
+axes:
+  - axis_id: "M06-A1"
+    title: "Patrones defensivos, contención de sobrecarga y fallos metaestables"
+    level_1: "Define timeouts, exponential backoff con jitter (Full, Equal, Decorrelated), retry budgets, circuit breakers, bulkheads, backpressure, load shedding, throughput vs. goodput, fallos metaestables y rol de DLQs."
+    level_2: "Elimina amplificación multiplicativa de reintentos apilados (reintentar en una sola capa con presupuesto <= 10%), acota concurrencia con Adaptive Concurrency Limits y propaga deadlines con colas acotadas y tópicos diferidos + DLQ no bloqueantes."
+    level_3: "Diseña degradación controlada sin fallbacks no ejercitados (evitando comportamiento bimodal y fail-closed catastrófico), rompe bucles metaestables y controla el ritmo e idempotencia del redrive desde DLQ."
+  - axis_id: "M06-A2"
+    title: "Observabilidad moderna, alta cardinalidad y tracing distribuido"
+    level_1: "Contrasta monitoreo tradicional basado en métricas agregadas frente a observabilidad de unknown-unknowns; domina Dapper, W3C Trace Context (traceparent/tracestate) y OpenTelemetry (Traces, Metrics, Logs)."
+    level_2: "Evita explosión de cardinalidad en TSDB clásicas trasladando dimensiones de alta cardinalidad a eventos estructurados amplios y trazas, aplicando muestreo dinámico o tail-based y evitando alertas basadas en promedios o CPU."
+    level_3: "Evalúa el trade-off de costo de ingesta/almacenamiento frente a capacidad diagnóstica de tail latency (p99/p99.9) y desacopla la red y dependencias del plano de observabilidad para que sobreviva durante caídas."
+  - axis_id: "M06-A3"
+    title: "SLOs, Error Budgets, despliegues seguros y graceful shutdown en Kubernetes"
+    level_1: "Formula SLIs centrados en experiencia de usuario, SLOs, SLAs y Error Budgets; compara estrategias de despliegue Rolling, Blue-Green y Canary, bake times y ciclo de terminación de Pods en Kubernetes."
+    level_2: "Configura alertas multi-window multi-burn-rate (o Budget Rate Alerts), implementa zero-downtime en Kubernetes coordinando readiness probe, preStop hook antes de SIGTERM y presupuesto compartido de terminationGracePeriodSeconds."
+    level_3: "Gobierna velocidad de despliegue mediante Error Budgets y oleadas zonales/celulares con kill switches, imponiendo draining automático en el plano de control (webhooks de admisión) para evitar desconexiones masivas."
+  - axis_id: "M06-A4"
+    title: "Aislamiento celular, picos virales, estabilidad estática y Disaster Recovery"
+    level_1: "Define RPO, RTO, estrategias DR (Backup & Restore, Pilot Light, Warm Standby, Active-Active), shuffle sharding, arquitectura celular y estabilidad estática del plano de datos."
+    level_2: "Distingue replicación de respaldos point-in-time probados, diseña celdas independientes (estilo Pods) para acotar radio de explosión y evita dependencias hacia el plano de control durante una conmutación de emergencia."
+    level_3: "Equilibra eficiencia de recursos frente a aislamiento celular y sobrecapacidad pre-inicializada (estilo Project Nimble / dark instances), validando resiliencia con Game Days y simulacros reales al 150% del pico."
+tradeoff_cards:
+  - card_id: "TO-M06-01"
+    title: "Celdas / Shuffle Sharding vs. Pools compartidos"
+    decision: "Elegir entre aislar inquilinos y tráfico en celdas o shuffle shards acotados frente a maximizar multiplexación en un único pool global."
+    options:
+      - "Arquitectura basada en celdas y/o Shuffle Sharding"
+      - "Pool global compartido de infraestructura"
+    gains:
+      - "Acota matemáticamente el radio de explosión y evita contención cuadrática o vecinos ruidosos globales"
+      - "Simplifica límites de escala máxima por unidad de despliegue y pruebas de fallo por celda"
+    costs:
+      - "Reduce la eficiencia global de utilización de recursos (mayor sobrecapacidad agregada)"
+      - "Añade complejidad de enrutamiento (cell router), balanceo de inquilinos y mantenimiento de pruebas de failover"
+    when_to_choose: "Elegir celdas o shuffle sharding en servicios críticos multi-tenant donde un fallo global o vecino ruidoso es inaceptable; mantener pools compartidos en cargas pequeñas o no críticas donde la eficiencia prima."
+  - card_id: "TO-M06-02"
+    title: "Alta cardinalidad / Tracing detallado vs. Métricas agregadas"
+    decision: "Definir la estrategia de telemetría entre eventos estructurados amplios y trazas detalladas frente a series temporales preagregadas."
+    options:
+      - "Eventos estructurados de alta cardinalidad y tracing distribuido (OTel + muestreo tail-based)"
+      - "Métricas preagregadas en TSDB clásicas"
+    gains:
+      - "Permite diagnosticar tail latency (p99/p99.9) y fallos unknown-unknowns concentrados en un inquilino, ruta o versión específica"
+      - "Habilita SLIs exactos por solicitud y análisis dimensional automático (estilo BubbleUp)"
+    costs:
+      - "Eleva el costo de ingesta, cómputo y almacenamiento frente a contadores preagregados"
+      - "Exige disciplina de esquema semántico consistente y pipelines de muestreo dinámico o tail-based"
+    when_to_choose: "Usar métricas agregadas de baja cardinalidad para visión macroeconómica y capacidad; exigir eventos amplios y tracing tail-based para depuración de microservicios, SLOs de usuario y tail latency."
+  - card_id: "TO-M06-03"
+    title: "Despliegues rápidos / Active-Active vs. Bake times / Estabilidad estática y DR"
+    decision: "Equilibrar velocidad de entrega y continuidad multi-región frente a ventanas de observación, simplicidad y estabilidad estática."
+    options:
+      - "Despliegues acelerados y/o arquitectura Active-Active multi-región"
+      - "Despliegues por oleadas con bake times, estabilidad estática y DR ajustado a RPO/RTO reales"
+    gains:
+      - "Acelera entregas o minimiza RTO/RPO mediante evacuación rápida (p. ej. instancias oscuras reduciendo evacuación de ~50 min a 8 min)"
+      - "Oleadas con bake times y estabilidad estática detienen defectos lentos antes de propagarse globalmente y evitan depender del plano de control en crisis"
+    costs:
+      - "Despliegues sin bake times amplifican fallos globales; Active-Active multiplica costo y complejidad de consistencia de datos"
+      - "La estabilidad estática exige aprovisionar capacidad ociosa pre-inicializada y ejecutar simulacros reales periódicos"
+    when_to_choose: "Imponer oleadas con bake times y Error Budgets por defecto; invertir en Active-Active o dark instances solo cuando el impacto del negocio justifique el costo de sobrecapacidad y ensayos continuos."
+challenges:
+  - challenge_id: "CH-M06-PM6"
+    type: "post-mortem"
+    title: "Amplificación de reintentos, falla celular y graceful shutdown en producción"
+    scenario: "Una plataforma no celularizada sufre agotamiento de hilos en su flota front-end durante un escalado de capacidad; en paralelo, un despliegue sin graceful draining en Kubernetes desconecta abruptamente el 17% de sesiones activas disparando una cadena de 5 servicios con 2 reintentos por capa sin jitter ni retry budgets, saturando colas sin acotar y dejando inaccesibles los tableros de observabilidad."
+    incident_id: "INC-AWS-2020-KINESIS-THREADS"
+    deliverables:
+      - "Cálculo exacto de amplificación de reintentos en cadena (3^5 = 243x) y rediseño con reintento en una sola capa, Full Jitter, retry budget <= 10%, load shedding y bulkheads/celdas"
+      - "Especificación completa de graceful shutdown en Kubernetes (readiness vs. liveness, preStop antes de SIGTERM, presupuesto compartido de terminationGracePeriodSeconds y admission webhook de drenado)"
+      - "Plan de estabilidad estática, desacople de red del plano de observabilidad y validación periódica de DR (RPO/RTO)"
+  - challenge_id: "CH-M06-ADR6"
+    type: "adr"
+    title: "Observabilidad de alta cardinalidad, SLOs burn-rate y estrategia de despliegue/DR"
+    scenario: "El equipo padece fatiga de alertas por CPU/promedios, ceguera ante picos de p99.9 por inquilino específico y evacuaciones regionales que tardan casi una hora por calentamiento lento bajo pico."
+    deliverables:
+      - "Arquitectura de telemetría basada en OpenTelemetry y W3C Trace Context separando métricas de baja cardinalidad de eventos amplios con muestreo tail-based"
+      - "Definición de SLIs/SLOs centrados en usuario con alertas multi-window multi-burn-rate (o Budget Rate Alerts) acopladas a Error Budgets"
+      - "Política de despliegues seguros por oleadas con bake times, kill switches y selección justificada de estrategia DR (RPO/RTO, estabilidad estática y diferenciación explícita entre replicación y backup)"
+incidents:
+  - "INC-AWS-2020-KINESIS-THREADS"
+  - "INC-CLOUDFLARE-2025-FAIL-CLOSED"
+  - "INC-SLACK-2021-TGW-RETRY-STORM"
+  - "INC-DISCORD-2026-K8S-DRAIN"
+references:
+  - id: "W3C-TRACE-CONTEXT"
+    title: "W3C Trace Context Recommendation"
+    source_type: "official-spec"
+    normative_status: "standard"
+    citation: "A. Reitbauer, B. Drutu, N. Molnar y Y. Shkuro (23 nov. 2021), W3C Recommendation (traceparent, tracestate)"
+    url: "https://www.w3.org/TR/trace-context/"
+  - id: "OTEL-SPEC"
+    title: "OpenTelemetry Specification (API/SDK/OTLP)"
+    source_type: "official-spec"
+    normative_status: "standard"
+    citation: "CNCF OpenTelemetry SIGs — OpenTelemetry Specification v1.63.0 / OTLP v1.12.0"
+    url: "https://opentelemetry.io/docs/specs/otel/"
+  - id: "NYGARD-2018-RELEASE-IT"
+    title: "Release It!: Design and Deploy Production-Ready Software (2.ª ed.)"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Michael T. Nygard (2018), Pragmatic Bookshelf — Caps. 4 y 5"
+    url: "https://pragprog.com/titles/mnee2/release-it-second-edition/"
+  - id: "BROOKER-2019-RETRIES-JITTER"
+    title: "Timeouts, retries, and backoff with jitter"
+    source_type: "engineering-blog"
+    normative_status: "non-normative"
+    citation: "Marc Brooker (2019), Amazon Builders' Library (junto con Exponential Backoff And Jitter, 2015)"
+    url: "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+  - id: "HUANG-2022-METASTABLE"
+    title: "Metastable Failures in the Wild (y Metastable Failures in Distributed Systems)"
+    source_type: "paper"
+    normative_status: "informational"
+    citation: "L. Huang et al. (2022), USENIX OSDI '22, pp. 73–90; N. Bronson et al. (2021), ACM HotOS '21"
+    url: "https://www.usenix.org/publications/loginonline/metastable-failures-wild"
+  - id: "DEAN-BARROSO-2013-TAIL"
+    title: "The Tail at Scale"
+    source_type: "paper"
+    normative_status: "informational"
+    citation: "Jeffrey Dean y Luiz André Barroso (2013), Communications of the ACM, Vol. 56, No. 2, pp. 74–80"
+  - id: "GOOGLE-SRE-BOOK"
+    title: "Site Reliability Engineering: How Google Runs Production Systems"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "B. Beyer, C. Jones, J. Petoff y N. R. Murphy, Eds. (2016), O'Reilly — Caps. 3, 4, 6, 21 y 22"
+    url: "https://sre.google/sre-book/table-of-contents/"
+  - id: "GOOGLE-SRE-WORKBOOK"
+    title: "The Site Reliability Workbook"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Betsy Beyer et al. (2018), O'Reilly — Caps. 2, 5 (multi-window multi-burn-rate), 11, 16 y 17"
+    url: "https://www.oreilly.com/library/view/the-site-reliability/9781492029496/"
+  - id: "HIDALGO-2020-SLO"
+    title: "Implementing Service Level Objectives"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Alex Hidalgo (2020), O'Reilly Media — Caps. 1–5, 8 y 9"
+    url: "https://www.oreilly.com/library/view/implementing-service-level/9781492076803/"
+  - id: "YANACEK-DEPENDENCY-ISOLATION"
+    title: "Using dependency isolation to contain concurrency overload"
+    source_type: "engineering-blog"
+    normative_status: "non-normative"
+    citation: "David Yanacek (2019 y act.), Amazon Builders' Library"
+    url: "https://builder.aws.com/content/3EuxuD6bWtQ6gEp9FaKQfd3Z2AM/using-dependency-isolation-to-contain-concurrency-overload"
+  - id: "MACCARTHAIGH-SHUFFLE-SHARDING"
+    title: "Workload isolation using shuffle-sharding (y Cell-Based Architecture)"
+    source_type: "engineering-blog"
+    normative_status: "non-normative"
+    citation: "Colm MacCárthaigh, Amazon Builders' Library; AWS Well-Architected Cell-Based Architecture"
+    url: "https://builder.aws.com/content/3F06NpJ8YeoIGP8VHTw4n81pFn8/workload-isolation-using-shuffle-sharding"
+  - id: "WEISS-FURR-STATIC-STABILITY"
+    title: "Static stability using Availability Zones (y DR on AWS)"
+    source_type: "engineering-blog"
+    normative_status: "non-normative"
+    citation: "Becky Weiss y Mike Furr, Amazon Builders' Library; AWS DR Whitepaper (2021)"
+    url: "https://builder.aws.com/content/3K9SiqiJ369TGkkGzqPM95BuYWI/static-stability-using-availability-zones"
+  - id: "SIGELMAN-2010-DAPPER"
+    title: "Dapper, a Large-Scale Distributed Systems Tracing Infrastructure"
+    source_type: "paper"
+    normative_status: "informational"
+    citation: "Benjamin H. Sigelman et al. (abr. 2010), Google Technical Report"
+  - id: "MAJORS-OBSERVABILITY-ENGINEERING"
+    title: "Observability Engineering: Achieving Production Excellence (1.ª y 2.ª ed.)"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Charity Majors, Liz Fong-Jones y George Miranda (2022, 2026), O'Reilly — Caps. 1, 5–8, 12 y 17"
+    url: "https://www.oreilly.com/library/view/observability-engineering/9781492076438/"
+---
+
+# M06 — Resiliencia, Observabilidad y Producción
+
+## Propósito y fronteras del módulo
+
+Este módulo consolida las disciplinas de ingeniería de confiabilidad en producción: defensa sistémica frente a sobrecarga y fallos metaestables, observabilidad moderna basada en eventos amplios y trazas, gobierno mediante SLOs, entrega continua segura y recuperación ante desastres.
+
+- **En alcance (`in_scope`):** *Timeouts*, reintentos + *backoff* + *jitter* + *retry budgets*, *circuit breakers*, *bulkheads*, *backpressure*, *load shedding*, fallos metaestables, DLQ/*poison pills*, Dapper, W3C *Trace Context*, OpenTelemetry, alta cardinalidad, *Blue-Green*/*Canary*/*Rolling*, *graceful shutdown* en Kubernetes, SLI/SLO/SLA/*Error Budgets*, picos virales y DR (RPO/RTO, *shuffle sharding*, celdas, estabilidad estática).
+- **Fuera de alcance (`out_of_scope`):** Protección básica de borde API e idempotencia HTTP (`M01`), patologías de caché (`M03`), consenso y protocolos internos de brokers (`M04`) y Sagas/Outbox/fencing de negocio (`M05`).
+
+## Matriz de dominio (Niveles 1–3)
+
+### `M06-A1` — Patrones defensivos, contención de sobrecarga y fallos metaestables
+- **Nivel 1:** Define *timeouts*, *Full/Equal/Decorrelated Jitter*, *retry budgets*, *circuit breakers*, *bulkheads*, *backpressure*, *load shedding*, *throughput* vs. *goodput*, fallos metaestables (Bronson 2021; Huang 2022) y DLQs ante *poison pills*.
+- **Nivel 2:** Erradica la amplificación multiplicativa en cadenas (`3^5 = 243x` con 2 reintentos en 5 capas) reintentando en una sola capa con presupuesto `<= 10%`, controla concurrencia dinámicamente (Netflix *Adaptive Concurrency Limits*), propaga *deadlines* y aísla *poison pills* con tópicos diferidos + DLQ no bloqueantes (Uber).
+- **Nivel 3:** Evita *fallbacks* no ejercitados (comportamiento bimodal) y modos *fail-closed* con pánico ante configuración defectuosa, diseña salidas deterministas de bucles metaestables y regula el ritmo e idempotencia del *redrive* desde DLQs.
+
+### `M06-A2` — Observabilidad moderna, alta cardinalidad y tracing distribuido
+- **Nivel 1:** Distingue monitoreo de fallos conocidos frente a observabilidad de *unknown-unknowns*; domina Dapper (2010), **W3C Trace Context** (`traceparent`, `tracestate`) y **OpenTelemetry** (API/SDK/Collector/OTLP).
+- **Nivel 2:** Evita explosión de cardinalidad en TSDB clásicas trasladando dimensiones sin cota (`user_id`, `request_id`) a eventos estructurados amplios y trazas con muestreo dinámico o *tail-based*, eliminando alertas por CPU o promedios que ocultan *tail latency* (Dean & Barroso 2013).
+- **Nivel 3:** Pondera costo de ingesta/almacenamiento frente a poder diagnóstico y desacopla la red del plano de observabilidad para garantizar visibilidad durante incidentes mayores.
+
+### `M06-A3` — SLOs, Error Budgets, despliegues seguros y graceful shutdown en Kubernetes
+- **Nivel 1:** Diseña SLIs de experiencia de usuario, SLOs, SLAs y *Error Budgets* (Google SRE; Hidalgo 2020); compara *Rolling*, *Blue-Green* y *Canary*, *bake times* y terminación ordenada de Pods.
+- **Nivel 2:** Implementa alertas *multi-window, multi-burn-rate* (o *Budget Rate Alerts*) y *zero-downtime* en Kubernetes coordinando *readiness probe* (sin fallar *liveness*), `preStop` previo a `SIGTERM` (para la propagación asíncrona de `EndpointSlice`) y presupuesto compartido de `terminationGracePeriodSeconds`.
+- **Nivel 3:** Gobierna la cadencia de despliegues mediante *Error Budgets*, oleadas zonales/celulares con *bake times* (Builders' Library) y controles mecánicos de drenado (*Validating Admission Webhooks* en Kubernetes).
+
+### `M06-A4` — Aislamiento celular, picos virales, estabilidad estática y Disaster Recovery
+- **Nivel 1:** Define RPO/RTO, estrategias DR (*Backup & Restore*, *Pilot Light*, *Warm Standby*, *Active-Active*), *shuffle sharding*, arquitectura celular y estabilidad estática del plano de datos.
+- **Nivel 2:** Diferencia replicación de respaldos *point-in-time* probados (la replicación propaga borrados y corrupción), acota el radio de explosión con celdas y evita depender del plano de control durante una crisis.
+- **Nivel 3:** Equilibra costo de sobrecapacidad frente a aislamiento y velocidad de evacuación (instancias oscuras estilo Netflix Project Nimble), respaldado por *Game Days* y simulacros al 150% del pico histórico.
+
+## Tarjetas de Trade-offs
+
+- **`TO-M06-01` — Celdas / Shuffle Sharding vs. Pools compartidos:** Ganas radio de explosión acotado y menor contención; pierdes eficiencia global de recursos y añades complejidad de enrutamiento; costo: mantenimiento y pruebas de *failover*.
+- **`TO-M06-02` — Alta cardinalidad / Tracing detallado vs. Métricas agregadas:** Ganas diagnóstico de *tail latency* y *unknown-unknowns*; pierdes simplicidad y asumes mayor costo de ingesta/almacenamiento; costo: muestreo dinámico/*tail-based* y esquema consistente.
+- **`TO-M06-03` — Despliegues rápidos / Active-Active vs. Bake times / Estabilidad estática y DR:** Ganas velocidad de entrega o continuidad regional; pierdes margen ante defectos lentos o aumentas complejidad de consistencia; costo: *Error Budgets*, *graceful shutdown* y simulacros reales.
+
+## Casos de ingeniería en producción (métricas contextualizadas)
+
+- **Netflix (Adaptive Concurrency Limits y Project Nimble):** Control de congestión local inspirado en TCP con *load shedding* sub-milisegundo particionado por prioridad (ej. 90% interactivo / 10% batch), y **Project Nimble** con instancias oscuras pre-inicializadas que redujeron evacuaciones regionales de ~50 min a 8 min (84% de reducción) asumiendo costo de capacidad pre-calentada.
+- **Uber (Reprocesamiento no bloqueante y DLQ en Kafka):** Tópicos escalonados de procesamiento diferido hasta una DLQ dedicados por consumidor para impedir *clogged batch processing*, sacrificando orden estricto del lote principal y exigiendo consumidores idempotentes.
+- **Shopify (Pods celulares y preparación BFCM):** En picos de BFCM 2026 (13.1M RPS en borde, 71.2M QPS MySQL, 315M comandos/s Memcached, ~305 GB/s de telemetría), el aislamiento celular en Pods (*Sorting Hat*, *Shop/Pod Mover*) y simulacros bimestrales al 150% del pico acotaron el radio de explosión a cambio de enrutamiento dedicado y operación continua.
+- **Honeycomb (SLOs sobre alta cardinalidad y *Budget Rate Alerts*):** SLIs por solicitud sobre eventos estructurados amplios con diagnóstico dimensional (*BubbleUp*) y alertas de tasa de consumo sin *flapping*, exigiendo muestreo *tail-based* (*Refinery*) para controlar costo.
+
+## Incidentes y post-mortems de referencia
+
+- **`INC-AWS-2020-KINESIS-THREADS` (25 nov 2020 — AWS Kinesis US-EAST-1):** Una ampliación rutinaria de capacidad saturó los límites de hilos del SO en la flota *front-end* no celularizada por comunicación cuadrática nodo-a-nodo (~17 h de caída afectando también Cognito, CloudWatch y AutoScaling). Evidencia la necesidad de aislamiento celular estricto.
+- **`INC-CLOUDFLARE-2025-FAIL-CLOSED` (18 nov 2025 — Cloudflare):** Un cambio de permisos en ClickHouse duplicó filas del *feature file* de Bot Management superando un límite rígido; el proxy FL2 entró en fallo *fail-closed* con pánico 5xx oscilando cada 5 min (5 h 38 min totales). Exige validar configuraciones internas como entradas no confiables y conservar *last-known-good*.
+- **`INC-SLACK-2021-TGW-RETRY-STORM` (4 ene 2021 — Slack):** Saturación de AWS Transit Gateways en el pico post-festivo; hilos bloqueados redujeron la CPU induciendo al autoescalador a hacer *downscale*, el aprovisionamiento masivo saturó cuotas y el plano de observabilidad cayó por acoplamiento de VPC (3 h 43 min totales; 2 h 15 min de caída total).
+- **`INC-DISCORD-2026-K8S-DRAIN` (25 mar 2026 — Discord):** Un cambio rutinario en Kubernetes terminó pods sin *graceful draining*, desconectando el 17% de sesiones activas y saturando un `DynamicSupervisor` con ~100,000 mensajes sin acotar (3 h 17 min de degradación de voz/video). Derivó en un *Validating Admission Webhook* que impide reducir réplicas sin drenado previo.
+
+## Anti-patrones y trampas de nivel Senior
+
+1. **Apilar reintentos sin *jitter* ni *retry budgets*:** Multiplica la carga exponencialmente (`3^5 = 243x`) induciendo fallos metaestables con *goodput* cercano a cero.
+2. ***Fallbacks* no ejercitados y confundir replicación con backup:** Las rutas de respaldo sin probar colapsan en crisis; la replicación propaga borrados y corrupción.
+3. **Confiar solo en `SIGTERM` en Kubernetes:** Ignora la carrera asíncrona de `EndpointSlice` sin `preStop`, el presupuesto compartido de `terminationGracePeriodSeconds` y el riesgo de fallar *liveness* al drenar.
+4. **Alta cardinalidad en TSDB clásicas y alertas por CPU o promedios:** Explota costos, oculta *tail latency* y puede desencadenar acciones inversas (caso Slack ene 2021).
+5. **Colas ilimitadas sin *deadlines* y DLQs abandonadas:** Procesar trabajo expirado sostiene la sobrecarga; un *redrive* sin tasa controlada ni idempotencia provoca una segunda caída.
+
+## Retos de validación (Post-Mortem y ADR)
+
+- **`CH-M06-PM6` (Post-Mortem — `INC-AWS-2020-KINESIS-THREADS`):** Cálculo de reintentos anidados, *jitter*/*retry budgets*/*load shedding*/*bulkheads*, aislamiento celular, ciclo de terminación en Kubernetes y estabilidad estática/DR.
+- **`CH-M06-ADR6` (ADR):** OpenTelemetry/W3C *Trace Context*, eventos amplios, alertas *burn-rate* de SLOs, *bake times* y estrategias RPO/RTO.
+
+## Fuentes primarias y estatus normativo
+
+- **Especificaciones vigentes (`standard`):** `W3C Trace Context Recommendation` (`traceparent`/`tracestate`) y `OpenTelemetry Specification` (CNCF, API/SDK/OTLP).
+- **Literatura fundacional, papers y guías oficiales (`paper` / `book-chapter` / `engineering-blog`):** Nygard (*Release It!* 2.ª ed.), Brooker (Amazon Builders' Library), Bronson et al. (HotOS '21) / Huang et al. (OSDI '22), Dean & Barroso (*The Tail at Scale* 2013), Google SRE Book & Workbook, Hidalgo (*Implementing SLOs*), Yanacek, MacCárthaigh, Weiss & Furr (Builders' Library), Sigelman et al. (Dapper 2010) y Majors et al. (*Observability Engineering* 1.ª y 2.ª ed.).

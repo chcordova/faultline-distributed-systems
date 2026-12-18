@@ -1,0 +1,253 @@
+---
+module_id: "M02"
+title: "Persistencia y Concurrencia"
+goal: "Seleccionar motores de almacenamiento, diseñar índices y claves sin degradación, dominar aislamiento ACID/MVCC y escalar bases de datos con sharding, réplicas y connection pools dimensionados cuantitativamente."
+status: "review"
+scope_boundaries:
+  in_scope:
+    - "Paradigmas SQL vs. NoSQL/NewSQL, motores físicos B-Tree vs. LSM-Tree, Conjetura RUM y normalización vs. desnormalización"
+    - "Índices, optimizador CBO, claves UUIDv7 (RFC 9562), paginación offset vs. cursor/keyset y problema N+1 en ORMs"
+    - "Transacciones ACID, anomalías de aislamiento, Snapshot Isolation (SI), Serializable Snapshot Isolation (SSI), bloqueo optimista vs. pesimista y patologías MVCC (autovacuum, XID wraparound, MultiXact, subtransacciones)"
+    - "Sharding horizontal, read replicas asíncronas, replication lag, garantías de sesión y dimensionamiento de connection pools mediante Ley de Little y Universal Scalability Law (USL) aplicadas a contención en BD"
+  out_of_scope:
+    - "Ley de Amdahl, USL general de clústeres, balanceo L4/L7, CAP/PACELC, consenso Raft/Paxos, relojes y brokers de mensajería (pertenece a M04)"
+    - "Patrones de caché distribuida L1/L2, políticas de desalojo y prevención de cache stampede en caché (pertenece a M03)"
+    - "Transactional Outbox + CDC operativo, Sagas, CQRS/Event Sourcing y fencing tokens distribuidos (pertenece a M05)"
+axes:
+  - axis_id: "M02-A1"
+    title: "Motores de almacenamiento, Conjetura RUM y modelado"
+    level_1: "Contrasta SQL, NoSQL y NewSQL con criterios empíricos; explica la mecánica física de B-Tree frente a LSM-Tree (MemTable, SSTables, compactación, Bloom filters, tombstones), la Conjetura RUM y normalización 1NF–3NF."
+    level_2: "Evalúa amplificación de escritura en heap con puntero ctid (PostgreSQL) frente a índice agrupado (MySQL InnoDB) y gestiona compactación, tombstones, memoria de Bloom filters y Direct I/O en motores LSM."
+    level_3: "Justifica decisiones de motor o migración alineando el perfil de carga real al triángulo Read/Update/Memory (estilo Meta MyRocks), ponderando compresión y desgaste flash frente a backward scans y reingeniería."
+  - axis_id: "M02-A2"
+    title: "Índices, claves, optimizador CBO y patrones de acceso"
+    level_1: "Explica el optimizador basado en costos (CBO), localidad en hojas B-Tree, UUIDv7 (RFC 9562) frente a UUIDv4, paginación offset vs. cursor/keyset y el origen del problema N+1 por Lazy Load."
+    level_2: "Reemplaza claves aleatorias por UUIDv7 para preservar inserciones secuenciales sin fragmentación, implementa paginación por cursor/keyset estable bajo escrituras concurrentes y elimina N+1 en ORMs."
+    level_3: "Equilibra cobertura de índices de lectura frente a amplificación de UPDATE en tablas muy escritas, utilizando índices parciales/de cobertura y estadísticas precisas para evitar planes subóptimos del CBO."
+  - axis_id: "M02-A3"
+    title: "Transacciones ACID, aislamiento, MVCC y control de concurrencia"
+    level_1: "Define ACID y recuperación undo/redo, anomalías (dirty read, non-repeatable read, phantom, lost update, write skew), diferencias entre SI y SSI, MVCC y bloqueo optimista frente a pesimista."
+    level_2: "Distingue REPEATABLE READ en PostgreSQL (SI) vs. MySQL InnoDB (gap/next-key locks), implementa reintentos obligatorios sobre SSI (SERIALIZABLE) y mitiga XID wraparound, MultiXact en FKs calientes y subtransacciones."
+    level_3: "Elige aislamiento y control de concurrencia según tasa de contención e invariantes multi-fila, tratando el mantenimiento MVCC (autovacuum y edad de XIDs) como restricción de primer orden de la capacidad de escritura."
+  - axis_id: "M02-A4"
+    title: "Sharding, read replicas, garantías de sesión y connection pooling"
+    level_1: "Explica estrategias de sharding, read replicas asíncronas, las cuatro garantías de sesión ante replication lag (Read Your Writes, Monotonic Reads, Writes Follow Reads, Monotonic Writes), Ley de Little y USL."
+    level_2: "Evita scatter queries sin clave de shard ocultas tras cachés, enruta lecturas críticas según garantía de sesión, dimensiona connection pools ajustados y saca todo I/O externo o slow lookup fuera de transacciones."
+    level_3: "Diseña arquitecturas particionadas resistentes a hot partitions (estilos Slack/Vitess y Discord/ScyllaDB+Rust) y planes de contención ante fallos metaestables, replication lag de decaimiento no lineal y escalabilidad retrógrada."
+tradeoff_cards:
+  - card_id: "TO-M02-01"
+    title: "B-Tree vs. LSM-Tree (Conjetura RUM)"
+    decision: "Elegir motor de almacenamiento basado en B-Tree (actualización in-place) o LSM-Tree (append-only con compactación) según el perfil de lectura, escritura y espacio."
+    options:
+      - "Motor B-Tree / B+Tree (p. ej. InnoDB, PostgreSQL heap + B-Tree)"
+      - "Motor LSM-Tree (p. ej. RocksDB / MyRocks, Cassandra / ScyllaDB)"
+    gains:
+      - "B-Tree ofrece lecturas puntuales y rangos predecibles con actualización in-place sin compactación en segundo plano"
+      - "LSM-Tree maximiza escrituras secuenciales y compresión reduciendo amplificación de espacio y desgaste en flash"
+    costs:
+      - "B-Tree sufre escrituras aleatorias costosas, fragmentación de páginas y mayor consumo físico de almacenamiento"
+      - "LSM-Tree introduce amplificación de lectura/compactación, acumulación de tombstones, consumo de DRAM en Bloom filters y backward scans más lentos"
+    when_to_choose: "Elegir B-Tree para cargas OLTP balanceadas con rangos/lecturas predecibles; elegir LSM-Tree cuando el volumen de escritura y el costo/desgaste de almacenamiento flash dominan y se puede operar compactación y Bloom filters."
+  - card_id: "TO-M02-02"
+    title: "Read Replicas asíncronas vs. Lecturas en primario / consistencia fuerte"
+    decision: "Escalar capacidad de lectura mediante réplicas asíncronas frente a absorber lecturas en el primario o quórum síncrono."
+    options:
+      - "Read Replicas asíncronas con enrutamiento por garantía de sesión"
+      - "Lecturas directas en primario o consistencia fuerte síncrona"
+    gains:
+      - "Incrementa la capacidad agregada de lectura y descarga CPU/I/O del nodo primario"
+      - "Aísla consultas analíticas o tolerantes a desfase del camino crítico de escritura"
+    costs:
+      - "Se pierde frescura garantizada: aparece replication lag y anomalías como violación de Read Your Writes o Monotonic Reads"
+      - "Requiere lógica de enrutamiento consciente de sesión y margen operativo ante recuperación no lineal del lag bajo carga de escritura"
+    when_to_choose: "Usar read replicas asíncronas para tráfico de lectura tolerante a eventualidad con enrutamiento explícito al primario en flujos post-escritura; mantener lecturas en primario cuando el invariante de negocio no tolera lag."
+  - card_id: "TO-M02-03"
+    title: "Connection Pool ajustado vs. Pool amplio"
+    decision: "Dimensionar el número de conexiones concurrentes hacia la base de datos frente a picos de peticiones de aplicación."
+    options:
+      - "Connection Pool ajustado al paralelismo efectivo de CPU/I/O de la BD (zona sana USL)"
+      - "Connection Pool amplio escalado proporcionalmente al número de hilos/pods cliente"
+    gains:
+      - "Un pool ajustado minimiza context switching, contención de locks y latencia de cola (evidencia empírica: caídas de ~100 ms a ~2 ms)"
+      - "Mantiene la base de datos en la región de rendimiento positivo de la USL"
+    costs:
+      - "Reduce el colchón aparente ante picos si la aplicación no encola en memoria ni aplica rechazo rápido (backpressure)"
+      - "Exige disciplina estricta: transacciones breves sin llamadas HTTP externas ni slow lookups reteniendo la conexión"
+    when_to_choose: "Dimensionar siempre pools ajustados al hardware efectivo de la BD y controlar concurrencia mediante cola acotada en el pooler, moviendo todo I/O externo fuera de la transacción."
+challenges:
+  - challenge_id: "CH-M02-PM2"
+    type: "post-mortem"
+    title: "Caída de caché, scatter queries en Vitess y colapso metaestable"
+    scenario: "Durante un despliegue rutinario en horario pico, reinicios rápidos en nodos de caché desploman el hit rate. Al reintentar el arranque, los clientes consultan membresías de grupos en un keyspace particionado por user_id pero filtrado por channel_id, provocando scatter queries contra todos los shards. Incluso tras detener el despliegue causante, el sistema permanece colapsado por timeouts y reintentos que impiden rellenar la caché."
+    incident_id: "INC-SLACK-2022-VITESS-SCATTER"
+    deliverables:
+      - "Análisis causal de cómo el alto hit rate ocultó consultas scatter-gather sin clave de shard y por qué se consolidó un fallo metaestable autosostenido"
+      - "Plan inmediato de recuperación: throttling diferenciado del tráfico de arranque, consultas incrementales y derivación controlada a read replicas tolerantes a desfase"
+      - "Rediseño estructural de la clave de particionamiento (alineación por channel_id) y guardas en CI/proxy para bloquear scatter queries en rutas críticas"
+  - challenge_id: "CH-M02-ADR2"
+    type: "adr"
+    title: "Connection pool, claves UUIDv7, paginación y control de aislamiento"
+    scenario: "Un servicio OLTP sobre PostgreSQL experimenta picos de latencia por agotamiento de conexiones durante consultas lentas dentro de escrituras, fragmentación de índices con UUIDv4, degradación al paginar historiales profundos con OFFSET y condiciones de carrera de write skew en asignaciones concurrentes."
+    deliverables:
+      - "Cálculo y políticas de dimensionamiento del connection pool bajo Ley de Little y USL, separando todo slow lookup e I/O externo fuera de la transacción"
+      - "Decisión de migración a UUIDv7 (RFC 9562) y paginación por cursor/keyset frente a OFFSET, detallando impacto en hojas B-Tree y consistencia bajo inserciones"
+      - "Elección entre SSI (SERIALIZABLE con reintentos) y bloqueo explícito para erradicar write skew, más estrategia de enrutamiento de read replicas respetando Read Your Writes y Monotonic Reads"
+incidents:
+  - "INC-GITHUB-2026-CONN-POOL"
+  - "INC-SLACK-2022-VITESS-SCATTER"
+  - "INC-SENTRY-PG-XID-WRAPAROUND"
+references:
+  - id: "RFC-9562"
+    title: "RFC 9562: Universally Unique IDentifiers (UUIDs)"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "K. Davis, B. Peabody y P. Leach (2024), IETF RFC 9562 (obsoleta a RFC 4122; estandariza UUIDv7)"
+    url: "https://www.rfc-editor.org/info/rfc9562/"
+  - id: "STONEBRAKER-PAVLO-2024"
+    title: "What Goes Around Comes Around... And Around..."
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Michael Stonebraker y Andrew Pavlo (2024), ACM SIGMOD Record, Vol. 53, No. 2"
+    url: "https://db.cs.cmu.edu/papers/2024/whatgoesaround-sigmodrec2024.pdf"
+  - id: "DDIA-2ED"
+    title: "Designing Data-Intensive Applications (2.ª ed.)"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Martin Kleppmann y Chris Riccomini (2026), O'Reilly Media — Caps. 1, 3, 4, 6, 7 y 8"
+    url: "https://www.oreilly.com/library/view/designing-data-intensive-applications/9781098119058/"
+  - id: "PETROV-DB-INTERNALS"
+    title: "Database Internals"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Alex Petrov (2019), O'Reilly Media — Caps. 2–5 y 7"
+    url: "https://www.oreilly.com/library/view/database-internals/9781492040330/ch02.html"
+  - id: "RUM-CONJECTURE-2016"
+    title: "Designing Access Methods: The RUM Conjecture"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "M. Athanassoulis, S. Idreos et al. (2016), EDBT"
+    url: "https://openproceedings.org/2016/conf/edbt/paper-12.pdf"
+  - id: "SELINGER-1979-CBO"
+    title: "Access Path Selection in a Relational Database Management System"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "P. G. Selinger et al. (1979), ACM SIGMOD"
+    url: "https://research.ibm.com/publications/access-path-selection-in-a-relational-database-management-system"
+  - id: "ONEIL-1996-LSM"
+    title: "The Log-Structured Merge-Tree (LSM-Tree)"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "P. O'Neil, E. Cheng, D. Gawlick y E. O'Neil (1996), Acta Informatica"
+    url: "https://www.researchgate.net/publication/226763355_The_log-structured_merge-tree_LSM-tree"
+  - id: "BERENSON-1995-ANSI"
+    title: "A Critique of ANSI SQL Isolation Levels"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "H. Berenson, P. Bernstein, J. Gray, J. Melton, E. O'Neil y P. O'Neil (1995), ACM SIGMOD"
+    url: "https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/tr-95-51.pdf"
+  - id: "ADYA-2000-ISOLATION"
+    title: "Generalized Isolation Level Definitions"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "A. Adya, B. Liskov y P. O'Neil (2000), IEEE ICDE"
+    url: "https://www.cs.cmu.edu/~15721-f24/papers/Generalized_Isolation_Levels_Definitions.pdf"
+  - id: "PORTS-GRITTNER-2012-SSI"
+    title: "Serializable Snapshot Isolation in PostgreSQL"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "D. R. K. Ports y K. Grittner (2012), PVLDB"
+    url: "https://drkp.net/papers/ssi-vldb12.pdf"
+  - id: "TERRY-1994-SESSION"
+    title: "Session Guarantees for Weakly Consistent Replicated Data"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "D. B. Terry, A. J. Demers et al. (1994), IEEE PDIS"
+    url: "https://www.cs.cornell.edu/courses/cs734/2000FA/cached%20papers/SessionGuaranteesPDIS_1.html"
+  - id: "KUNG-ROBINSON-1981-OCC"
+    title: "On Optimistic Methods for Concurrency Control"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "H. T. Kung y J. T. Robinson (1981), ACM TODS (complementa Gray et al., 1976, Granularity of Locks)"
+    url: "https://www.eecs.harvard.edu/~htk/publication/1981-tods-kung-robinson.pdf"
+  - id: "GUNTHER-USL"
+    title: "Guerrilla Capacity Planning (Cap. 6: Universal Scalability Law)"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Neil J. Gunther (1993/2007), Springer (complementado por Little 1961 y HikariCP About Pool Sizing)"
+    url: "https://www.perfdynamics.com/Manifesto/USLscalability.pdf"
+  - id: "MATSUNOBU-2020-MYROCKS"
+    title: "MyRocks: LSM-Tree Database Storage Engine Serving Facebook's Social Graph"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Yoshinori Matsunobu, Siying Dong y Herman Lee (ago. 2020), PVLDB, Vol. 13, No. 12, pp. 3217–3230"
+    url: "https://www.vldb.org/pvldb/vol13/p3217-matsunobu.pdf"
+---
+
+# M02 — Persistencia y Concurrencia
+
+## Propósito y fronteras del módulo
+
+Este módulo profundiza en la física de los motores de almacenamiento, el diseño de índices y claves primarias, la semántica formal de transacciones ACID/MVCC y el escalado horizontal y de conexiones sobre bases de datos operacionales.
+
+- **En alcance (`in_scope`):** SQL vs. NoSQL/NewSQL, B-Tree vs. LSM-Tree (Conjetura RUM), UUIDv7 (RFC 9562), CBO, paginación *offset* vs. *cursor/keyset*, ACID/SI/SSI, locks optimistas vs. pesimistas, patologías MVCC, *sharding*, *read replicas*, garantías de sesión y *connection pooling* (Ley de Little y USL en BD).
+- **Fuera de alcance (`out_of_scope`):** Amdahl/USL general de clústeres, balanceo L4/L7, CAP/PACELC, consenso y relojes (`M04`), caché distribuida L1/L2 (`M03`), y *Outbox*/CDC/Sagas (`M05`).
+
+## Matriz de dominio (Niveles 1–3)
+
+### `M02-A1` — Motores de almacenamiento, Conjetura RUM y modelado
+- **Nivel 1:** Evalúa SQL, NoSQL (Bigtable, Dynamo) y NewSQL (Spanner) con criterios empíricos (Stonebraker & Pavlo 2024; DDIA); explica B-Tree frente a LSM-Tree (*MemTable*, SSTables, compactación, *Bloom filters*, *tombstones*), Conjetura RUM y normalización 1NF–3NF (Codd).
+- **Nivel 2:** Compara amplificación de escritura en *heap* + `ctid` (PostgreSQL) frente a índice agrupado (InnoDB) y administra compactación, *tombstones*, memoria de *Bloom filters* y *Direct I/O* en motores LSM.
+- **Nivel 3:** Alinea la elección o migración de motor al triángulo Read/Update/Memory (caso Meta MyRocks), ponderando compresión y desgaste *flash* contra *backward scans* más lentos, presión de DRAM y costo de reingeniería.
+
+### `M02-A2` — Índices, claves, optimizador CBO y patrones de acceso
+- **Nivel 1:** Explica el optimizador CBO (Selinger 1979), localidad en hojas B-Tree (Winand), **UUIDv7 (RFC 9562)** frente a UUIDv4, paginación `OFFSET` vs. *cursor/keyset* y el problema N+1 derivado de *Lazy Load* (Fowler).
+- **Nivel 2:** Reemplaza claves aleatorias por UUIDv7 para preservar inserciones al extremo derecho sin fragmentación, implementa cursores estables sin duplicados/omisiones y erradica N+1 en ORMs.
+- **Nivel 3:** Equilibra índices de cobertura para lecturas frente a amplificación de `UPDATE` en tablas muy escritas (índices parciales y mantenimiento de estadísticas del CBO).
+
+### `M02-A3` — Transacciones ACID, aislamiento, MVCC y control de concurrencia
+- **Nivel 1:** Define ACID y recuperación *undo/redo* (Härder & Reuter 1983), catálogo formal de anomalías (*dirty*, *non-repeatable*, *phantom*, *lost update*, *write skew* — Berenson 1995; Adya 2000), SI vs. SSI, MVCC y control optimista (Kung & Robinson 1981) vs. pesimista (Gray 1976).
+- **Nivel 2:** Diferencia `REPEATABLE READ` en PostgreSQL (SI) vs. MySQL InnoDB (*gap*/*next-key locks*), implementa lazos de reintento obligatorios sobre SSI (`SERIALIZABLE`, Ports & Grittner 2012), monitorea edad de XIDs/`autovacuum` y evita desbordamientos de **MultiXact** y **Subtrans SLRU**.
+- **Nivel 3:** Selecciona aislamiento y bloqueos según tasa de contención e invariantes multi-fila, tratando la salud de MVCC como restricción primaria de la capacidad de escritura.
+
+### `M02-A4` — Sharding, read replicas, garantías de sesión y connection pooling
+- **Nivel 1:** Explica *sharding* (rango vs. hash, *consistent hashing*), *read replicas* asíncronas, las 4 garantías de sesión de Terry et al. (1994), Ley de Little (`L = lambda * W`) y USL de Gunther.
+- **Nivel 2:** Previene *scatter queries* sin clave de *shard*, enruta lecturas críticas respetando garantías de sesión, dimensiona *connection pools* ajustados y extrae todo I/O externo o *slow lookup* fuera de transacciones.
+- **Nivel 3:** Diseña topologías particionadas tolerantes a *hot partitions* (Slack/Vitess, Discord/ScyllaDB+Rust) y mecanismos de descarga frente a colapsos metaestables y escalabilidad retrógrada.
+
+## Tarjetas de Trade-offs
+
+- **`TO-M02-01` — B-Tree vs. LSM-Tree (Conjetura RUM):** Ganas lecturas predecibles/actualización *in-place* (B-Tree) o escrituras secuenciales y compresión *flash* (LSM); pierdes escrituras aleatorias eficientes o asumes compactación, *tombstones* y *backward scans* más lentos.
+- **`TO-M02-02` — Read Replicas asíncronas vs. Primario / Consistencia fuerte:** Ganas capacidad de lectura y descarga del primario; pierdes frescura garantizada (*replication lag* y anomalías de sesión); costo: enrutamiento consciente de sesión y margen ante decaimiento no lineal del *lag*.
+- **`TO-M02-03` — Connection Pool ajustado vs. Pool amplio:** Ganas menor *context switching* y contención en la zona sana de la USL; pierdes colchón aparente ante picos sin encolado/rechazo; costo: transacciones breves libres de I/O externo.
+
+## Casos de ingeniería en producción (métricas contextualizadas)
+
+- **Meta (MyRocks sobre UDB):** En decenas de petabytes del grafo social sobre *flash*, sustituir InnoDB por MyRocks (LSM-Tree/RocksDB) redujo la amplificación de escritura y espacio preservando SQL/replicación MySQL, a costa de mayor consumo de DRAM en *Bloom filters* (mitigado en >80% de *slab memory* pasando a *Direct I/O*), *backward scans* más lentos y control estricto de *tombstones*.
+- **Slack (Vitess sobre MySQL):** Migrando el 99% del tráfico MySQL a Vitess con particionamiento flexible por entidad (`channel_id`) y *VReplication*, sirvió picos de 2.3M QPS (mediana 2 ms, p99 11 ms) absorbiendo +50% tráfico en una semana (marzo 2020), a cambio de operar una capa proxy adicional y herramientas de migración dedicadas.
+- **Discord (Cassandra 177 nodos a ScyllaDB + Data Services en Rust):** Sobre billones de mensajes particionados por `((channel_id, bucket), message_id)`, combinó migración en vivo a ScyllaDB con servicios intermedios en Rust afines por `channel_id` para contener *hot partitions* que el cambio de motor por sí solo no elimina.
+- **Uber (PostgreSQL a MySQL InnoDB):** En tablas altamente indexadas con escritura intensiva, ilustró la diferencia física entre punteros `ctid` en *heap* (actualizando múltiples índices secundarios) e índice agrupado en InnoDB (doble búsqueda en lectura), lección que debe perfilarse frente a índices parciales/de cobertura modernos.
+- **Referencia de pool sizing (Oracle Real-World Performance / HikariCP):** Reducir un *connection pool* sobredimensionado bajó la latencia de ~100 ms a ~2 ms (>50x) exclusivamente por eliminación de *context switching*.
+
+## Incidentes y post-mortems de referencia
+
+- **`INC-GITHUB-2026-CONN-POOL` (6 y 30 oct 2026 — GitHub):** Saturación al 100% de *connection pools* compartidos por transacciones de escritura que retenían su conexión durante un *slow lookup* de varios segundos (~43% de fallos en *merges* de PR y ~3.5% en API el 30 oct; 3 h 43 min de agotamiento el 6 oct por importaciones sin *backoff*). Exige reducir `W` sacando *lookups* fuera de la transacción.
+- **`INC-SLACK-2022-VITESS-SCATTER` (22 feb 2022 — Slack 2-22-22):** Reinicios rápidos de Memcached durante un despliegue de Consul desplomaron el *hit rate*, exponiendo consultas filtradas por `channel_id` sobre un *keyspace* Vitess particionado por `user_id` (*scatter queries* a todos los *shards*) que atraparon el sistema en un fallo metaestable autosostenido.
+- **`INC-SENTRY-PG-XID-WRAPAROUND` (Sentry):** Agotamiento del espacio circular de XIDs (~2 mil millones) en PostgreSQL porque `autovacuum` no congeló tuplas al ritmo de escritura, obligando al motor a detener toda admisión de comandos para evitar corrupción MVCC.
+
+## Anti-patrones y trampas de nivel Senior
+
+1. **Asumir que `REPEATABLE READ` impide *Write Skew*:** En PostgreSQL (SI) *Write Skew* sigue ocurriendo; requiere `SERIALIZABLE` (SSI + reintentos) o bloqueo explícito. En MySQL InnoDB, mezclar lecturas simples con `FOR UPDATE` combina instantánea y estado comprometido.
+2. **UUIDv4 como clave primaria y paginación `OFFSET`:** UUIDv4 fragmenta el B-Tree (usar **UUIDv7, RFC 9562**); `OFFSET` escala linealmente y produce duplicados/omisiones frente a *cursor/keyset*.
+3. **Sobredimensionar el *connection pool* y hacer I/O dentro de transacciones:** Empuja la BD a la zona retrógrada de la USL y agota conexiones (caso GitHub oct 2026).
+4. **Enviar lecturas a *read replicas* sin garantías de sesión:** Rompe *Read Your Writes* y *Monotonic Reads* bajo *replication lag*.
+5. **Patologías relacionales ocultas:** *Lazy Load* (N+1), contención de **MultiXact** en *Foreign Keys* calientes y desbordamiento de **Subtrans SLRU** por abuso de `SAVEPOINT`.
+
+## Retos de validación (Post-Mortem y ADR)
+
+- **`CH-M02-PM2` (Post-Mortem — `INC-SLACK-2022-VITESS-SCATTER`):** Análisis de caída de caché, *scatter queries* sin clave de *shard* y persistencia del fallo metaestable tras cesar el disparador.
+- **`CH-M02-ADR2` (ADR):** Dimensionamiento de *connection pool* (Little/USL), eliminación de I/O en transacciones, UUIDv7 (RFC 9562), paginación *cursor/keyset*, erradicación de *write skew* y gestión de *replication lag*.
+
+## Fuentes primarias y estatus normativo
+
+- **Norma IETF vigente (`standard`):** `RFC 9562` (UUIDv7, obsoleta a RFC 4122).
+- **Literatura fundacional y libros canónicos (`paper` / `book-chapter`):** Stonebraker & Pavlo (2024), Kleppmann & Riccomini (DDIA 2.ª ed.), Petrov (*Database Internals*), Conjetura RUM (EDBT 2016), Selinger (CBO 1979), O'Neil (LSM-Tree 1996), Berenson (1995), Adya (2000), Ports & Grittner (SSI 2012), Terry (Session Guarantees 1994), Kung & Robinson (OCC 1981), Gunther (USL) y Matsunobu et al. (MyRocks VLDB 2020).

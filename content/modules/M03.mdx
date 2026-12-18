@@ -1,0 +1,254 @@
+---
+module_id: "M03"
+title: "Caché y Performance"
+goal: "Arquitectar jerarquías de caché en memoria, híbridas RAM+SSD y en el borde CDN/Anycast, eligiendo políticas modernas de admisión/desalojo y blindando los sistemas contra stampede, poisoning y fallos metaestables."
+status: "review"
+scope_boundaries:
+  in_scope:
+    - "Jerarquías de caché (in-process L1, distribuida L2, híbrida RAM+NVMe SSD) y patrones Cache-Aside, Read/Write-Through y Write-Back"
+    - "Políticas de desalojo y admisión: TTL, LRU/LFU, ARC, W-TinyLFU y S3-FIFO"
+    - "Patologías y mitigaciones de caché: Cache Stampede, Penetration y Avalanche; XFetch, leases, request coalescing, Bloom filters, negative caching y cache warming"
+    - "Caché HTTP y borde: RFC 9111 (STD 98), RFC 5861 (stale-while-revalidate/stale-if-error), RFC 9213 (CDN-Cache-Control), Web Cache Poisoning, CDN, Tiered Caching e IP Anycast (RFC 4786, RFC 7094)"
+  out_of_scope:
+    - "B-Tree/LSM-Tree, buffer pools internos de motores SQL/NoSQL y sharding de bases de datos (pertenece a M02)"
+    - "Consistent Hashing con Bounded Loads como teoría general de balanceo L4/L7 y consenso distribuido (pertenece a M04)"
+    - "Ingeniería global de resiliencia multi-capa, retry budgets, observabilidad OTel y DR multi-región (pertenece a M06)"
+axes:
+  - axis_id: "M03-A1"
+    title: "Jerarquías de caché y patrones de lectura/escritura"
+    level_1: "Distingue niveles de jerarquía (in-process L1, distribuida L2, híbrida RAM+Flash) y selecciona entre Cache-Aside, Read-Through, Write-Through y Write-Back según perfil de consistencia y latencia."
+    level_2: "Implementa invalidación segura mediante DELETE e invalidación por CDC/binlogs evitando carreras de SET concurrente; coordina leases o timestamps estrictamente monotónicos y gestiona tombstones."
+    level_3: "Argumenta consistencia eventual frente a latencia de lectura/escritura (Memcache look-aside vs. TAO read/write-through; relleno desde líder vs. seguidor Raft en CacheFront) y riesgo de pérdida en Write-Back."
+  - axis_id: "M03-A2"
+    title: "Políticas de admisión, desalojo y escalabilidad en memoria"
+    level_1: "Explica TTL, LRU frente a LFU, localidad temporal/espacial y el impacto de one-hit wonders (72%–78% en trazas reales) y escaneos secuenciales sobre el hit ratio."
+    level_2: "Selecciona algoritmos modernos de admisión y desalojo (ARC con listas fantasma, W-TinyLFU con sketches y envejecimiento, S3-FIFO con contadores atómicos de 2 bits) evitando contención de locks de LRU multinúcleo."
+    level_3: "Evalúa arquitecturas RAM pura frente a híbridas RAM+NVMe SSD (estilo Netflix EVCache extstore / CacheLib) equilibrando latencia de lectura, costo de memoria y validación bajo distribuciones heavy-tailed."
+  - axis_id: "M03-A3"
+    title: "Patologías de caché y prevención de fallos metaestables"
+    level_1: "Diferencia Cache Stampede (thundering herd), Cache Penetration y Cache Avalanche, así como el mecanismo por el cual una caché look-aside induce un fallo metaestable en el origen."
+    level_2: "Aplica XFetch (expiración temprana probabilística), leases y request coalescing contra stampede; Bloom filters y negative caching con TTL corto contra penetration; nunca borra caché ante errores de BD."
+    level_3: "Diseña operación en frío y recuperación segura eliminando el fallback irrestricto a base de datos, incorporando pools de absorción (Gutter), load shedding, flotas de Cache Warming y pruebas sin caché."
+  - axis_id: "M03-A4"
+    title: "Caché HTTP, CDN, Tiered Caching, Anycast y seguridad en el borde"
+    level_1: "Domina RFC 9111 (cachés privadas vs. compartidas, max-age, s-maxage, ETag, Vary), RFC 5861 (stale-while-revalidate, stale-if-error), RFC 9213 (CDN-Cache-Control) e IP Anycast (RFC 4786, RFC 7094)."
+    level_2: "Previene Web Cache Poisoning (unkeyed inputs, normalización de claves, uso acotado de Vary) y fugas de respuestas autenticadas (private, no-store), asegurando coherencia de ETag en cachés jerárquicas."
+    level_3: "Diseña Smart y Regional Tiered Caching equilibrando latencia en frío contra QPS y egress al origen, acotando el radio de explosión en redes Anycast y planos de control globales mediante despliegues por cohortes."
+tradeoff_cards:
+  - card_id: "TO-M03-01"
+    title: "Cache-Aside vs. Read/Write-Through"
+    decision: "Definir si la aplicación gestiona explícitamente la población e invalidación de caché o delega lectura/escritura en una capa de caché integrada."
+    options:
+      - "Cache-Aside (look-aside gestionado por aplicación o proxy)"
+      - "Read-Through / Write-Through integrado delante del almacén persistente"
+    gains:
+      - "Cache-Aside da control explícito por caso de uso y tolera fallos de caché degradando selectivamente"
+      - "Read/Write-Through centraliza la ruta de datos reduciendo inconsistencias triviales entre lectores y escritores"
+    costs:
+      - "Cache-Aside pierde consistencia automática en escritura y expone stale sets y carreras sin leases, CDC o timestamps monotónicos"
+      - "Read/Write-Through acopla disponibilidad y latencia de escritura al servicio de caché y exige infraestructura especializada (estilo TAO)"
+    when_to_choose: "Elegir Cache-Aside con invalidación por DELETE + leases/CDC para arquitecturas heterogéneas; elegir Read/Write-Through cuando una capa unificada absorbe lecturas y escrituras masivas con contrato común."
+  - card_id: "TO-M03-02"
+    title: "TTL determinista vs. XFetch / Leases"
+    decision: "Elegir cómo renovar claves calientes (hot keys) al expirar bajo alta concurrencia de lectura."
+    options:
+      - "TTL fijo determinista sin coordinación"
+      - "Expiración temprana probabilística (XFetch) o coordinación mediante leases y coalescencia"
+    gains:
+      - "El TTL determinista maximiza la simplicidad de configuración y comprensión operativa"
+      - "XFetch y leases suavizan la carga eliminando estampidas simultáneas al origen (Memcache redujo picos de 17,000 a 1,300 QPS)"
+    costs:
+      - "El TTL fijo expone el origen a cache stampede y avalanchas sincronizadas en claves calientes"
+      - "XFetch requiere calibrar delta/beta por costo de cómputo; leases exige soporte en servidor de caché o proxies de coalescencia"
+    when_to_choose: "Usar TTL determinista con jitter ligero solo en claves frías o de bajo costo; adoptar XFetch o leases/coalescencia en cualquier clave caliente cuyo recálculo pueda saturar el origen."
+  - card_id: "TO-M03-03"
+    title: "Tiered Caching / CDN en borde vs. Origen directo"
+    decision: "Interponer una jerarquía CDN de múltiples niveles (lower-tier / regional / upper-tier) frente a servir directamente desde el origen o PoPs planos."
+    options:
+      - "CDN con Tiered Caching (Smart / Regional Tiered Cache) y RFC 9213/5861"
+      - "Acceso directo al origen o PoPs planos independientes"
+    gains:
+      - "Reduce drásticamente la latencia percibida, las QPS de relleno y los costos de egress en origen"
+      - "Absorbe picos globales aislando el origen mediante revalidación consolidada en upper-tier"
+    costs:
+      - "Complejiza la invalidación global y añade saltos inter-PoP en primeros misses fríos"
+      - "Amplifica errores de higiene de claves, cache poisoning o bugs de ETag (304 Not Modified congelando versiones obsoletas)"
+    when_to_choose: "Elegir Tiered Caching para contenido cacheable distribuido globalmente con origen costoso o sensible a QPS; evitar cachear en borde rutas personalizadas o autenticadas sin aislamiento estricto de claves."
+challenges:
+  - challenge_id: "CH-M03-PM3"
+    type: "post-mortem"
+    title: "Cache stampede de configuración y bucle metaestable"
+    scenario: "Un valor global de configuración se corrompe en el almacén persistente. Un sistema automatizado detecta el dato inválido en caché, lo borra y reconsulta la base de datos a cientos de miles de QPS; cuando la BD se satura y responde errores, el cliente interpreta el error como dato inválido y vuelve a borrar la caché en bucle, sosteniendo la caída incluso después de corregir el dato en BD."
+    incident_id: "INC-META-2010-CACHE-STAMPEDE"
+    deliverables:
+      - "Explicación del ciclo de retroalimentación positiva que convirtió una falla puntual de configuración en un fallo metaestable autosostenido"
+      - "Rediseño del cliente de caché prohibiendo tratar errores de red/BD como datos inválidos, incorporando stale-if-error (RFC 5861), leases/XFetch y coalescencia"
+      - "Estrategia de prevención de Cache Penetration (Bloom filters/negative caching) e higiene de caché HTTP/CDN (RFC 9111/9213) para evitar fugas y poisoning"
+  - challenge_id: "CH-M03-ADR3"
+    type: "adr"
+    title: "Arquitectura de caché multinivel (L1/L2/CDN) y política de desalojo"
+    scenario: "Debes diseñar la estrategia de caché para una plataforma con distribución heavy-tailed (alta proporción de one-hit wonders), consultas sobre claves inexistentes, un dataset que excede la RAM rentable en una sola región y tráfico global servido por CDN."
+    deliverables:
+      - "Selección justificada del patrón (Cache-Aside + CDC/timestamps monotónicos vs. Read/Write-Through) y topología multinivel (L1, L2 híbrida RAM+NVMe SSD y Tiered CDN)"
+      - "Comparativa fundamentada entre LRU tradicional y políticas modernas (ARC, W-TinyLFU, S3-FIFO) frente a one-hit wonders, escaneos secuenciales y contención de locks"
+      - "Plan de Cache Warming desacoplado, políticas de memoria/latencia y pruebas periódicas bajo carga heavy-tailed y sin caché"
+incidents:
+  - "INC-META-2010-CACHE-STAMPEDE"
+  - "INC-STEAM-2015-CACHE-LEAK"
+  - "INC-FASTLY-2021-CONFIG-OUTAGE"
+  - "INC-CLOUDFLARE-2022-ANYCAST-BGP"
+references:
+  - id: "RFC-9111"
+    title: "RFC 9111: HTTP Caching (STD 98)"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "R. Fielding, M. Nottingham y J. Reschke (2022), IETF RFC 9111 (STD 98)"
+    url: "https://www.rfc-editor.org/info/rfc9111/"
+  - id: "RFC-5861"
+    title: "RFC 5861: HTTP Cache-Control Extensions for Stale Content"
+    source_type: "rfc"
+    normative_status: "informational"
+    citation: "M. Nottingham (2010), IETF RFC 5861 (stale-while-revalidate, stale-if-error)"
+    url: "https://www.rfc-editor.org/rfc/rfc5861"
+  - id: "RFC-9213"
+    title: "RFC 9213: Targeted HTTP Cache Control"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "S. Ludin, M. Nottingham y Y. Wu (2022), IETF RFC 9213 (CDN-Cache-Control)"
+    url: "https://www.rfc-editor.org/info/rfc9213/"
+  - id: "RFC-4786"
+    title: "RFC 4786: Operation of Anycast Services (BCP 126)"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "J. Abley y K. Lindqvist (2006), IETF RFC 4786 (BCP 126)"
+    url: "https://rfc.dk/rfc4786/"
+  - id: "RFC-7094"
+    title: "RFC 7094: Architectural Considerations of IP Anycast"
+    source_type: "rfc"
+    normative_status: "informational"
+    citation: "D. McPherson, D. Oran, D. Thaler y E. Osterweil (2014), IETF RFC 7094"
+    url: "https://www.rfc-editor.org/info/rfc7094/"
+  - id: "NISHTALA-2013-MEMCACHE"
+    title: "Scaling Memcache at Facebook"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Rajesh Nishtala et al. (2013), USENIX NSDI '13, pp. 385–398"
+    url: "https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala"
+  - id: "BRONSON-2013-TAO"
+    title: "TAO: Facebook's Distributed Data Store for the Social Graph"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Nathan Bronson et al. (2013), USENIX ATC '13, pp. 49–60"
+    url: "https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson"
+  - id: "MEGIDDO-2003-ARC"
+    title: "ARC: A Self-Tuning, Low Overhead Replacement Cache"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Nimrod Megiddo y Dharmendra S. Modha (2003), USENIX FAST '03"
+    url: "https://www.usenix.org/conference/fast-03/arc-self-tuning-low-overhead-replacement-cache"
+  - id: "EINZIGER-2017-WTINYLFU"
+    title: "TinyLFU: A Highly Efficient Cache Admission Policy"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Gil Einziger, Roy Friedman y Ben Manes (2017), ACM TOS, Vol. 13, n.º 4"
+    url: "https://arxiv.org/abs/1512.00727"
+  - id: "YANG-2023-S3FIFO"
+    title: "FIFO Queues are All You Need for Cache Eviction (S3-FIFO)"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Juncheng Yang, Yazhuo Zhang, Ziyue Qiu, Yao Yue y Rashmi Vinayak (2023), ACM SOSP '23"
+    url: "https://www.cs.cmu.edu/~rvinayak/papers/s3-fifo-sosp-2023-fifo-queues-are-all-you-need-for-cache-eviction.pdf"
+  - id: "VATTANI-2015-XFETCH"
+    title: "Optimal Probabilistic Cache Stampede Prevention (XFetch)"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Andrea Vattani, Flavio Chierichetti y Keegan Lowenstein (2015), PVLDB, Vol. 8, n.º 8, pp. 886–897"
+    url: "https://cseweb.ucsd.edu/~avattani/papers/cache_stampede.pdf"
+  - id: "BLOOM-1970"
+    title: "Space/Time Trade-offs in Hash Coding with Allowable Errors"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Burton H. Bloom (1970), Communications of the ACM, Vol. 13, n.º 7, pp. 422–426"
+    url: "https://crystal.uta.edu/~mcguigan/cse6350/papers/Bloom.pdf"
+  - id: "BRONSON-2021-METASTABLE"
+    title: "Metastable Failures in Distributed Systems"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "N. Bronson et al. (2021), ACM HotOS '21"
+    url: "https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf"
+  - id: "KETTLE-CACHE-POISONING"
+    title: "Practical Web Cache Poisoning"
+    source_type: "engineering-blog"
+    normative_status: "non-normative"
+    citation: "James Kettle, PortSwigger Research (Black Hat USA '18, 2018–2020)"
+    url: "https://portswigger.net/research/practical-web-cache-poisoning"
+---
+
+# M03 — Caché y Performance
+
+## Propósito y fronteras del módulo
+
+Este módulo aborda el diseño cuantitativo y seguro de cachés desde la memoria local hasta la red CDN global: patrones de población e invalidación, algoritmos modernos de desalojo, prevención de patologías y control HTTP/Anycast en el borde.
+
+- **En alcance (`in_scope`):** Jerarquías L1/L2/RAM+SSD, *Cache-Aside*, *Read/Write-Through*, *Write-Back*, TTL, LRU/LFU, ARC, W-TinyLFU, S3-FIFO, *XFetch*, *leases*, coalescencia, *Bloom filters*, *stampede/penetration/avalanche*, RFC 9111/5861/9213, *cache poisoning*, *Tiered Caching* y *Anycast* (RFC 4786/7094).
+- **Fuera de alcance (`out_of_scope`):** Almacenamiento físico de BD y *sharding* (`M02`), teoría general de *Consistent Hashing* con *Bounded Loads* y consenso (`M04`), y resiliencia sistémica/DR multi-región (`M06`).
+
+## Matriz de dominio (Niveles 1–3)
+
+### `M03-A1` — Jerarquías de caché y patrones de lectura/escritura
+- **Nivel 1:** Distingue caché *in-process* L1, caché distribuida L2, híbrida RAM+SSD y selecciona entre *Cache-Aside*, *Read-Through*, *Write-Through* y *Write-Back*.
+- **Nivel 2:** Evita sobrescrituras obsoletas usando `DELETE` e invalidación dirigida por CDC/*binlogs* (*mcsqueal*, Flux), coordinada con *leases* o *timestamps* estrictamente monotónicos y *tombstones*.
+- **Nivel 3:** Evalúa consistencia eventual frente a latencia de lectura/escritura (Memcache *look-aside* vs. TAO *read/write-through*; relleno desde líder vs. seguidor Raft) y el riesgo de pérdida volátil en *Write-Back*.
+
+### `M03-A2` — Políticas de admisión, desalojo y escalabilidad en memoria
+- **Nivel 1:** Comprende TTL, LRU vs. LFU y el impacto de *one-hit wonders* (72%–78% en las 6,594 trazas de S3-FIFO) y escaneos secuenciales sobre la tasa de aciertos.
+- **Nivel 2:** Adopta algoritmos modernos (**ARC** con <1% sobrecarga espacial, **W-TinyLFU** con *sketches* y envejecimiento, **S3-FIFO** con tres colas FIFO y contadores atómicos de 2 bits), evitando contención de *locks* de LRU multinúcleo y desgaste SSD (CacheLib / `extstore`).
+- **Nivel 3:** Contrasta RAM pura (sub-microsegundo) frente a híbrido RAM+NVMe SSD (100–500 µs, recortando >60% el tamaño de clústeres tipo EVCache) validando siempre bajo distribuciones *heavy-tailed*.
+
+### `M03-A3` — Patologías de caché y prevención de fallos metaestables
+- **Nivel 1:** Distingue *Cache Stampede*, *Cache Penetration* y *Cache Avalanche*, y explica cómo una caché *look-aside* genera fallos metaestables en el origen.
+- **Nivel 2:** Implementa **XFetch** (expiración temprana probabilística sin bloqueos), *leases* y *request coalescing* contra *stampede*, y **Bloom filters** + *negative caching* (TTL corto) contra *penetration*; nunca borra caché ante errores de BD.
+- **Nivel 3:** Elimina el *fallback* irrestricto a BD, diseña pools de absorción (*Gutter*), *load shedding*, flotas desacopladas de *Cache Warming* y ensayos periódicos con caché apagada.
+
+### `M03-A4` — Caché HTTP, CDN, Tiered Caching, Anycast y seguridad en el borde
+- **Nivel 1:** Aplica **RFC 9111** (STD 98), **RFC 5861** (`stale-while-revalidate`, `stale-if-error`), **RFC 9213** (`CDN-Cache-Control`) y principios de CDN e **IP Anycast** (**RFC 4786** BCP 126, **RFC 7094**).
+- **Nivel 2:** Blinda el borde contra *Web Cache Poisoning* (*unkeyed inputs*, normalización de claves, límites de `Vary`) y fugas de páginas autenticadas (`Cache-Control: private, no-store`), manteniendo coherencia estricta de `ETag` en cachés jerárquicas.
+- **Nivel 3:** Configura *Smart* y *Regional Tiered Caching* equilibrando latencia en frío frente a QPS/*egress* al origen, y limita el radio de explosión en redes Anycast y planos de control globales con despliegues por cohortes.
+
+## Tarjetas de Trade-offs
+
+- **`TO-M03-01` — Cache-Aside vs. Read/Write-Through:** Ganas control explícito por aplicación; pierdes consistencia automática en escritura (*stale sets* y carreras sin *leases* o eventos CDC); costo: coordinar invalidación y escritura.
+- **`TO-M03-02` — TTL determinista vs. XFetch / Leases:** Ganas simplicidad de configuración; pierdes suavizado ante expiración de *hot keys* bajo alta carga; costo: ajuste probabilístico o coordinación de *leases*.
+- **`TO-M03-03` — Tiered Caching / CDN en borde vs. Origen directo:** Ganas menor latencia, QPS y *egress* en origen; pierdes simplicidad de invalidación global y asumes riesgos de *cache poisoning* u obsolescencia; costo: higiene de claves y validación estricta en borde.
+
+## Casos de ingeniería en producción (métricas contextualizadas)
+
+- **Meta (Memcache NSDI '13 y TAO ATC '13):** Con un *fan-out* medio de 521 ítems por página popular y miles de millones de RPS, *mcrouter* + **leases** redujeron picos de BD de 17,000 a 1,300 QPS, complementados con pools *Gutter*, *Cold Cluster Warmup* y *mcsqueal*; TAO evolucionó a *read/write-through* de dos niveles (mil millones de lecturas/s) asumiendo consistencia eventual sin invalidaciones transaccionales.
+- **Uber (CacheFront sobre Docstore, 2024–2025):** Escaló de >40M a >150M filas/s combinando *cache-aside* sobre Redis integrado en el motor de consultas, invalidación CDC (*Flux*), *timestamps* estrictamente monotónicos en microsegundos y auditoría en sombra (*Compare Cache*), alcanzando TTL de hasta 24 h, >99.9% de *hit rate* y 99.99% de consistencia medida en ese contexto.
+- **Netflix (EVCache RAM+NVMe SSD y Cache Warmer):** En 3 regiones AWS *Active-Active* con petabytes y billones de operaciones diarias (>99% *hit rate*), pasar a `extstore` sobre NVMe recortó >60% el tamaño de la mayoría de clústeres (pasando de latencia RAM sub-µs a 100–500 µs dentro de SLA ~1 ms), apoyado por *Cache Warmer* desacoplado (hasta 700 TB calentados en ~24 h con 570 *populators*).
+- **Cloudflare (Smart y Regional Tiered Cache):** Selección empírica del *upper-tier* más cercano al origen + capa regional intermedia junto con RFC 9213/5861, intercambiando saltos inter-PoP en *misses* fríos por drástica reducción de carga y *egress* en origen.
+
+## Incidentes y post-mortems de referencia
+
+- **`INC-META-2010-CACHE-STAMPEDE` (23 sep 2010 — Meta):** Una configuración corrupta persistente disparó cientos de miles de QPS a BD; al fallar la BD, el cliente trató los errores como datos inválidos y siguió borrando la caché en bucle metaestable (~2.5 h con el sitio desconectado para drenar carga).
+- **`INC-STEAM-2015-CACHE-LEAK` (25 dic 2015 — Valve / Steam):** Un cambio de reglas en el socio CDN almacenó páginas HTML autenticadas y las sirvió a terceros (~34,000 usuarios afectados), obligando a apagar la tienda hasta purgar y corregir reglas.
+- **`INC-FASTLY-2021-CONFIG-OUTAGE` (8 jun 2021 — Fastly):** Un defecto de software latente fue disparado por una configuración válida de un único cliente en el plano de control global, provocando errores en el 85% de la red (95% recuperado en 49 min).
+- **`INC-CLOUDFLARE-2022-ANYCAST-BGP` (21 jun 2022 — Cloudflare):** Un reordenamiento en la política BGP `AGGREGATES-OUT` retiró prefijos Anycast en 19 PoPs críticos (4% de ubicaciones, pero 50% del tráfico HTTP global).
+
+## Anti-patrones y trampas de nivel Senior
+
+1. ***Fallback* transparente a BD ignorando metaestabilidad:** Dimensionar el origen asumiendo >99% de *hit rate* garantiza colapso ante caché fría o caída parcial.
+2. **Actualizar caché con `SET` en vez de `DELETE` + control monotónico:** Crea carreras entre escritores y lectores lentos atrapando datos obsoletos hasta expirar TTL.
+3. **LRU puro por defecto:** Sufre contención de *locks* multinúcleo y expulsión del *working set* por escaneos y *one-hit wonders* (72%–78%).
+4. **Higiene deficiente de `Vary` y `ETag` en CDNs jerárquicas:** Entradas fuera de clave abren *Web Cache Poisoning*; repetir un `ETag` tras cambiar el cuerpo congela `304 Not Modified` en *Tiered Cache*.
+5. **Pruebas con carga uniforme y ausencia de *Negative Caching*:** Ocultan degradación *heavy-tailed* y *Cache Penetration* hacia la BD.
+
+## Retos de validación (Post-Mortem y ADR)
+
+- **`CH-M03-PM3` (Post-Mortem — `INC-META-2010-CACHE-STAMPEDE`):** Análisis de errores tratados como inválidos, amplificación de consultas a BD, *leases*/*XFetch*/*Bloom filters* e higiene de caché HTTP/CDN.
+- **`CH-M03-ADR3` (ADR):** Diseño de caché multinivel L1/L2/CDN, elección de políticas de desalojo (ARC, W-TinyLFU, S3-FIFO) y *trade-offs* de consistencia, latencia y memoria.
+
+## Fuentes primarias y estatus normativo
+
+- **Normas IETF vigentes (`standard` / `informational`):** `RFC 9111` (STD 98, `standard`), `RFC 9213` (`standard`), `RFC 4786` (BCP 126, `standard`), `RFC 5861` (`informational`) y `RFC 7094` (`informational`).
+- **Papers y blogs oficiales (`paper` / `engineering-blog`):** Nishtala et al. (Memcache NSDI '13), Bronson et al. (TAO ATC '13; Metastable Failures HotOS '21), Megiddo & Modha (ARC FAST '03), Einziger et al. (W-TinyLFU ACM TOS '17), Yang et al. (S3-FIFO SOSP '23), Vattani et al. (XFetch PVLDB '15), Bloom (1970) y James Kettle (PortSwigger Research).

@@ -1,0 +1,247 @@
+---
+module_id: "M05"
+title: "Arquitectura y Consistencia en Flujos Distribuidos"
+goal: "Decidir fronteras de servicio y modularidad con criterio económico y evolutivo, diseñar flujos consistentes con Outbox+CDC, Sagas y CQRS/Event Sourcing, y garantizar corrección distribuida mediante fencing tokens e idempotencia end-to-end."
+status: "review"
+scope_boundaries:
+  in_scope:
+    - "Topologías evolutivas: Monolito, Monolito Modular y Microservicios; Ley de Conway, Bounded Contexts, Aggregates y Architecture Quantum"
+    - "Arquitectura orientada a eventos (EDA: Broker vs. Mediator, Event Notification vs. ECST), Transactional Outbox + CDC basado en logs (WAL/binlog, watermarks)"
+    - "Consistencia en flujos distribuidos: Sagas coreografiadas vs. orquestadas (durable execution), compensaciones idempotentes, CQRS y Event Sourcing"
+    - "Concurrencia distribuida e idempotencia end-to-end de negocio: locks distribuidos (Redlock vs. consenso + fencing tokens), End-to-End Arguments, fases atómicas y consumidores idempotentes"
+  out_of_scope:
+    - "Contrato HTTP externo de Idempotency-Key, códigos 429/503 y seguridad de borde (pertenece a M01)"
+    - "Internals de brokers, protocolo KRaft/EOS de Kafka y teoría formal CAP/PACELC/consenso (pertenece a M04)"
+    - "Motores físicos B-Tree/LSM-Tree, aislamiento ACID interno de un solo nodo y connection pooling (pertenece a M02)"
+    - "Resiliencia operativa a escala, observabilidad OTel, graceful shutdown en Kubernetes y DR multi-región (pertenece a M06)"
+axes:
+  - axis_id: "M05-A1"
+    title: "Topología de servicios, fronteras de dominio y granularidad"
+    level_1: "Distingue monolito de proceso único, monolito modular, microservicios y el anti-patrón monolito distribuido; explica Ley de Conway, Bounded Contexts, Aggregates y Architecture Quantum."
+    level_2: "Aplica Granularity Disintegrators/Integrators, taxonomía de acoplamiento, Strangler Fig y reglas estáticas en CI (patrón Packwerk) evitando particionar por etiquetas semánticas superficiales."
+    level_3: "Justifica cuándo iniciar MonolithFirst o consolidar microservicios en un único proceso (estilo Prime Video) frente a descomponer por propiedad exclusiva de datos y quanta independientes."
+  - axis_id: "M05-A2"
+    title: "Arquitectura orientada a eventos, Transactional Outbox y CDC"
+    level_1: "Desambigua los cuatro patrones agrupados bajo EDA (Event Notification, Event-Carried State Transfer, Event Sourcing y CQRS) y diferencia topologías Broker frente a Mediator."
+    level_2: "Elimina escrituras duales inseguras mediante Transactional Outbox y CDC basado en logs transaccionales (WAL/binlog, Outbox Event Router, snapshots sin bloqueo con low/high watermarks estilo DBLog)."
+    level_3: "Opera CDC en producción acotando el acoplamiento al nodo primario: límites estrictos de retención de WAL en logical replication slots, alertas de desconexión de consumidores y aislamiento de cargas analíticas."
+  - axis_id: "M05-A3"
+    title: "Consistencia en flujos distribuidos: Sagas, CQRS y Event Sourcing"
+    level_1: "Contrasta Sagas coreografiadas frente a orquestadas (Process Manager / durable execution), define compensaciones semánticas y reconoce cuándo CQRS y Event Sourcing constituyen sobre-ingeniería frente a CRUD."
+    level_2: "Diseña Sagas mitigando la ausencia de aislamiento (reordenar pasos para retrasar el punto de no retorno, contramedidas semánticas, compensaciones estrictamente idempotentes) y gestiona determinismo y versionado en orquestadores."
+    level_3: "Evalúa trade-offs entre comunicación, consistencia y coordinación en Sagas transaccionales y justifica cuándo el costo operativo de Event Sourcing/CQRS se amortiza por auditoría, replay o motores deterministas."
+  - axis_id: "M05-A4"
+    title: "Concurrencia distribuida, Fencing Tokens e Idempotencia End-to-End"
+    level_1: "Diferencia locks distribuidos de eficiencia frente a corrección (Kleppmann vs. Redlock), explica End-to-End Arguments (Saltzer et al. 1984) y acota por qué EOS del broker no equivale a procesamiento exactamente una vez end-to-end."
+    level_2: "Implementa el contrato tripartito de fencing tokens (consenso emitiendo generación monotónica + validación obligatoria en el destino) y fases atómicas ACID con puntos de recuperación y consumidores idempotentes."
+    level_3: "Diseña invariantes de corrección resistentes a pausas de GC, saltos NTP, retardos arbitrarios de red y escritores obsoletos, trasladando el orden causal y la deduplicación al límite aplicativo."
+tradeoff_cards:
+  - card_id: "TO-M05-01"
+    title: "Saga Orquestada vs. Saga Coreografiada"
+    decision: "Elegir cómo coordinar transacciones distribuidas de múltiples pasos y sus compensaciones entre servicios autónomos."
+    options:
+      - "Saga Orquestada mediante coordinador o motor de ejecución duradera (p. ej. Cadence/Temporal)"
+      - "Saga Coreografiada mediante eventos publicados y suscritos directamente entre servicios"
+    gains:
+      - "La orquestación ofrece visibilidad centralizada del estado del flujo, manejo explícito de compensaciones y ausencia de ciclos ocultos"
+      - "La coreografía minimiza dependencias hacia un coordinador central en flujos breves de 2–3 pasos"
+    costs:
+      - "La orquestación introduce estado centralizado, requisitos de determinismo/versionado en workflows y operación de infraestructura de coordinación"
+      - "La coreografía dificulta rastrear estado global y suele derivar en lógica duplicada de reintentos y acoplamiento implícito al crecer el flujo"
+    when_to_choose: "Elegir Saga Orquestada para flujos complejos, de larga duración o con múltiples compensaciones; elegir coreografía solo en integraciones simples y acotadas donde cada participante mantiene autonomía real."
+  - card_id: "TO-M05-02"
+    title: "CQRS / Event Sourcing vs. CRUD / Estado actual"
+    decision: "Decidir si separar modelos de escritura/lectura y persistir secuencias inmutables de eventos frente a persistir directamente el estado actual."
+    options:
+      - "CQRS y/o Event Sourcing con proyecciones asíncronas"
+      - "Modelo CRUD relacional de estado actual"
+    gains:
+      - "CQRS/Event Sourcing provee trazabilidad completa de auditoría, capacidad de replay temporal y proyecciones especializadas de lectura"
+      - "CRUD minimiza complejidad cognitiva, latencia de lectura consistente y costo de evolución de esquemas"
+    costs:
+      - "CQRS/Event Sourcing introduce consistencia eventual en lecturas, complejidad de versionado/upcasting de eventos y reconstrucción de proyecciones"
+      - "CRUD no conserva historial causal nativo sin tablas de auditoría adicionales y acopla escrituras y consultas complejas"
+    when_to_choose: "Adoptar CRUD por defecto; reservar CQRS/Event Sourcing estrictamente para subdominios donde la auditoría inmutable, el replay o asimetrías extremas de lectura/escritura paguen la complejidad."
+  - card_id: "TO-M05-03"
+    title: "Lock distribuido por TTL vs. Consenso con Fencing Tokens"
+    decision: "Seleccionar el mecanismo de exclusión mutua distribuida según si el objetivo es optimización de eficiencia o invariante de corrección."
+    options:
+      - "Lock basado en TTL (p. ej. Redis SET NX PX / Redlock)"
+      - "Servicio de consenso (Chubby/ZooKeeper/etcd/Raft) emitiendo fencing tokens validados por el almacenamiento destino"
+    gains:
+      - "Un lock por TTL es simple y rápido cuando solo busca evitar trabajo duplicado benigno"
+      - "Los fencing tokens garantizan corrección estricta impidiendo que escritores zombi sobrescriban estado tras pausas GC o particiones"
+    costs:
+      - "Un lock por TTL pierde garantía de corrección ante pausas stop-the-world, page faults o retardos de red"
+      - "Los fencing tokens exigen servicio de consenso y modificación del recurso destino para validar y rechazar tokens monotónicos obsoletos"
+    when_to_choose: "Usar lock por TTL únicamente para optimización de eficiencia idempotente; exigir siempre consenso + fencing tokens validados en destino cuando una escritura obsoleta puede corromper datos."
+challenges:
+  - challenge_id: "CH-M05-PM5"
+    type: "post-mortem"
+    title: "Retención ilimitada de WAL en CDC lógico y escritores obsoletos sin fencing"
+    scenario: "Un conector CDC lógico hacia un almacén analítico pierde conectividad tras recrear su túnel sin disparar alertas; PostgreSQL retiene segmentos WAL en el nodo primario hasta agotar 1.8 TB de disco y tumbar producción. En paralelo, un proceso de reconciliación basado en un lock con TTL sufre una pausa de GC y emite escrituras tardías que corrompen registros ya actualizados por un segundo trabajador."
+    incident_id: "INC-HEX-2022-WAL-CDC"
+    deliverables:
+      - "Diagnóstico del acoplamiento entre almacenamiento transaccional primario y consumidores CDC, definiendo límites de retención de WAL, alertas de lag/desconexión y aislamiento de réplicas"
+      - "Diseño del contrato tripartito de fencing tokens (emisión monotónica desde consenso + validación en el destino) reemplazando el lock por TTL"
+      - "Estrategia de Transactional Outbox + consumidores idempotentes extremo a extremo basada en End-to-End Arguments (Saltzer et al.)"
+  - challenge_id: "CH-M05-ADR5"
+    type: "adr"
+    title: "Monolito modular vs. microservicios y adopción mesurada de CQRS/Event Sourcing"
+    scenario: "Un equipo de 40 ingenieros opera un monolito con creciente fricción de cambios y evalúa fragmentarlo en 20 microservicios con CQRS y Event Sourcing en todos los módulos, incluyendo flujos financieros multi-paso que requieren compensaciones."
+    deliverables:
+      - "Evaluación cuantitativa y organizacional aplicando Ley de Conway, Bounded Contexts, Architecture Quantum y Granularity Integrators/Disintegrators (comparando Monolito Modular estilo Shopify vs. microservicios)"
+      - "Criterios estrictos para acotar CQRS/Event Sourcing solo a subdominios justificados frente a CRUD"
+      - "Diseño de flujos multi-paso mediante Sagas (elección orquestada vs. coreografiada), manejo de ausencia de aislamiento y compensaciones idempotentes"
+incidents:
+  - "INC-HEX-2022-WAL-CDC"
+references:
+  - id: "CONWAY-1968"
+    title: "How Do Committees Invent?"
+    source_type: "paper"
+    normative_status: "historical"
+    citation: "Melvin E. Conway (abr. 1968), Datamation"
+    url: "https://www.melconway.com/research/committees.html"
+  - id: "EVANS-2003-DDD"
+    title: "Domain-Driven Design: Tackling Complexity in the Heart of Software"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Eric Evans (2003), Addison-Wesley — Cap. 6 y Cap. 14"
+  - id: "NEWMAN-2021-MICROSERVICES"
+    title: "Building Microservices (2.ª ed.)"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Sam Newman (2021), O'Reilly Media — Caps. 1–6"
+    url: "https://www.oreilly.com/library/view/building-microservices-2nd/9781492034018/"
+  - id: "FORD-2022-HARD-PARTS"
+    title: "Software Architecture: The Hard Parts"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "N. Ford, M. Richards, P. Sadalage y Z. Dehghani (2022), O'Reilly — Caps. 2, 4–7, 9, 11 y 12"
+    url: "https://www.oreilly.com/library/view/software-architecture-the/9781492086888/"
+  - id: "RICHARDS-FORD-2025-FUNDAMENTALS"
+    title: "Fundamentals of Software Architecture (2.ª ed.)"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Mark Richards y Neal Ford (2025), O'Reilly Media — Caps. 11, 15 y 18"
+    url: "https://www.oreilly.com/library/view/fundamentals-of-software/9781098175504/"
+  - id: "FOWLER-2017-EDA"
+    title: "What do you mean by 'Event-Driven'?"
+    source_type: "engineering-blog"
+    normative_status: "non-normative"
+    citation: "Martin Fowler (2017), martinfowler.com (complementado por MonolithFirst 2015, CQRS 2011 y Event Sourcing 2005)"
+    url: "https://martinfowler.com/articles/201701-event-driven.html"
+  - id: "GARCIA-MOLINA-1987-SAGAS"
+    title: "Sagas"
+    source_type: "paper"
+    normative_status: "historical"
+    citation: "Hector Garcia-Molina y Kenneth Salem (1987), ACM SIGMOD '87, pp. 249–259"
+    url: "https://www.cs.princeton.edu/techreports/1987/070.pdf"
+  - id: "RICHARDSON-2018-PATTERNS"
+    title: "Microservices Patterns"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Chris Richardson (2018), Manning — Caps. 3 (Outbox), 4 (Sagas), 6 (Event Sourcing) y 7 (CQRS)"
+    url: "https://www.oreilly.com/library/view/microservices-patterns/9781617294549/OEBPS/Text/btoc.html"
+  - id: "MORLING-2019-OUTBOX"
+    title: "Reliable Microservices Data Exchange With the Outbox Pattern"
+    source_type: "engineering-blog"
+    normative_status: "non-normative"
+    citation: "Gunnar Morling (feb. 2019), Debezium Engineering Blog"
+  - id: "DDIA-KLEPPMANN"
+    title: "Designing Data-Intensive Applications (1.ª y 2.ª ed.)"
+    source_type: "book-chapter"
+    normative_status: "non-normative"
+    citation: "Martin Kleppmann (2017, Caps. 7–9, 11–12); M. Kleppmann y C. Riccomini (2026, 2.ª ed., Caps. 5, 8–10, 12)"
+    url: "https://www.oreilly.com/library/view/designing-data-intensive-applications/9781491903063/"
+  - id: "BURROWS-2006-CHUBBY"
+    title: "The Chubby Lock Service for Loosely-Coupled Distributed Systems"
+    source_type: "paper"
+    normative_status: "informational"
+    citation: "Mike Burrows (2006), USENIX OSDI '06 (complementado por ZooKeeper, Hunt et al. ATC '10)"
+    url: "https://research.google.com/archive/chubby-osdi06.pdf"
+  - id: "KLEPPMANN-2016-LOCKING"
+    title: "How to do distributed locking"
+    source_type: "engineering-blog"
+    normative_status: "non-normative"
+    citation: "Martin Kleppmann (feb. 2016), martin.kleppmann.com (junto con réplica de S. Sanfilippo / antirez 2016)"
+    url: "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html"
+  - id: "SALTZER-1984-END-TO-END"
+    title: "End-to-End Arguments in System Design"
+    source_type: "paper"
+    normative_status: "historical"
+    citation: "J. H. Saltzer, D. P. Reed y D. D. Clark (1984), ACM TOCS 2(4), pp. 277–288"
+    url: "https://web.mit.edu/saltzer/www/publications/endtoend/endtoend.pdf"
+  - id: "HELLAND-IDEMPOTENCE"
+    title: "Life beyond Distributed Transactions / Idempotence Is Not a Medical Condition"
+    source_type: "paper"
+    normative_status: "informational"
+    citation: "Pat Helland (2007 CIDR / 2016 ACM Queue; 2012 ACM Queue 10(4))"
+---
+
+# M05 — Arquitectura y Consistencia en Flujos Distribuidos
+
+## Propósito y fronteras del módulo
+
+Este módulo aborda las decisiones estructurales de descomposición de servicios, mensajería confiable desde bases transaccionales, coordinación de flujos distribuidos de larga duración y garantías de corrección *end-to-end* frente a concurrencia y fallos parciales.
+
+- **En alcance (`in_scope`):** Monolito, Monolito Modular y Microservicios, Ley de Conway, *Bounded Contexts*, *Architecture Quantum*, EDA, *Transactional Outbox* + CDC, Sagas (coreografía vs. orquestación), CQRS y *Event Sourcing*, locks distribuidos (*Redlock* vs. *fencing tokens*) e idempotencia *end-to-end* de negocio.
+- **Fuera de alcance (`out_of_scope`):** Contrato HTTP `Idempotency-Key` (`M01`), internals de brokers y protocolo EOS de Kafka (`M04`), motores de almacenamiento y aislamiento local ACID (`M02`), y resiliencia operativa/observabilidad/DR (`M06`).
+
+## Matriz de dominio (Niveles 1–3)
+
+### `M05-A1` — Topología de servicios, fronteras de dominio y granularidad
+- **Nivel 1:** Distingue monolito, monolito modular, microservicios y monolito distribuido; explica Ley de Conway (1968), *Bounded Contexts*/*Aggregates* (Evans Caps. 6 y 14) y *Architecture Quantum* (Ford et al. Cap. 2).
+- **Nivel 2:** Aplica *Granularity Disintegrators/Integrators*, taxonomía de acoplamiento (Newman), *Strangler Fig* y análisis estático de fronteras en CI (patrón Packwerk), evitando particionar por etiquetas semánticas superficiales.
+- **Nivel 3:** Evalúa cuándo iniciar *MonolithFirst* o consolidar servicios distribuidos en un solo proceso (caso Amazon Prime Video) frente a descomponer por propiedad de datos y *quanta* autónomos.
+
+### `M05-A2` — Arquitectura orientada a eventos, Transactional Outbox y CDC
+- **Nivel 1:** Desambigua *Event Notification*, *Event-Carried State Transfer*, *Event Sourcing* y *CQRS* (Fowler 2017), así como topologías *Broker* vs. *Mediator* (Richards & Ford Cap. 15).
+- **Nivel 2:** Elimina escrituras duales mediante *Transactional Outbox* + CDC sobre WAL/binlog (Morling/Debezium, *Outbox Event Router* y *DBLog* con *low/high watermarks* para *snapshots* sin bloqueo).
+- **Nivel 3:** Controla el acoplamiento operativo de CDC sobre la BD primaria mediante límites de retención de WAL en *logical replication slots*, alertas de desconexión de consumidores y aislamiento de réplicas.
+
+### `M05-A3` — Consistencia en flujos distribuidos: Sagas, CQRS y Event Sourcing
+- **Nivel 1:** Diferencia Sagas coreografiadas frente a orquestadas (*durable execution* como Cadence), define compensaciones semánticas (Garcia-Molina & Salem 1987) e identifica cuándo CQRS/*Event Sourcing* es sobre-ingeniería frente a CRUD.
+- **Nivel 2:** Implementa Sagas contemplando la ausencia de aislamiento (retrasar el punto de no retorno, contramedidas semánticas, compensaciones idempotentes) y gestiona determinismo y versionado de *workflows* vivos.
+- **Nivel 3:** Evalúa *trade-offs* de Sagas transaccionales y justifica CQRS/*Event Sourcing* únicamente donde auditoría inmutable, *replay* o motores deterministas (LMAX) compensan la consistencia eventual y complejidad operativa.
+
+### `M05-A4` — Concurrencia distribuida, Fencing Tokens e Idempotencia End-to-End
+- **Nivel 1:** Distingue locks de eficiencia frente a corrección (Kleppmann 2016 vs. antirez), fundamenta *End-to-End Arguments* (Saltzer et al. 1984) y delimita el alcance real de EOS en brokers frente a receptores idempotentes.
+- **Nivel 2:** Implementa *fencing tokens* (generación monotónica desde consenso Chubby/ZooKeeper/etcd/Raft + validación obligatoria en el destino) y fases atómicas ACID con `recovery_point` y bloqueo concurrente (`409 Conflict`).
+- **Nivel 3:** Diseña flujos resistentes a pausas de GC, saltos de reloj NTP y escritores obsoletos, trasladando orden causal y deduplicación al almacenamiento o capa aplicativa final.
+
+## Tarjetas de Trade-offs
+
+- **`TO-M05-01` — Saga Orquestada vs. Coreografiada:** Ganas visibilidad centralizada y control de compensaciones; pierdes desacoplamiento del coordinador y añades estado central; costo: compensaciones idempotentes y puntos de no retorno.
+- **`TO-M05-02` — CQRS / Event Sourcing vs. CRUD / Estado actual:** Ganas auditoría, *replay* y modelos especializados cuando aplica; pierdes simplicidad de lectura y evolución trivial de esquemas; costo: consistencia eventual y complejidad operativa.
+- **`TO-M05-03` — Lock por TTL vs. Fencing Tokens:** Ganas simplicidad cuando el lock es solo de eficiencia; pierdes corrección ante pausas GC o retardos al mutar estado crítico; costo: validación monotónica en destino.
+
+## Casos de ingeniería en producción (métricas contextualizadas)
+
+- **Shopify (Monolito Modular con Packwerk):** En un monolito Rails con >2.8 millones de líneas y 500,000 commits (cifras 2020) trabajado por >1,000 desarrolladores, evitaron fragmentar en microservicios imponiendo fronteras con Packwerk en CI; la retrospectiva 2024 evidenció límites del análisis estático en Ruby y pérdida de legibilidad ante exceso de inversión de control.
+- **Amazon Prime Video (Consolidación de serverless en monolito):** En monitoreo de calidad de audio/video en vivo, eliminar saltos de AWS Step Functions y transferencia de fotogramas consolidando en un proceso EC2/ECS recortó costos de infraestructura en >90% y permitió cubrir todos los *streams* vistos por clientes, renunciando al escalado independiente por detector.
+- **Uber (Cadence — ejecución duradera de Sagas):** En flujos de larga duración con 100% de crecimiento anual, la orquestación duradera en código redujo ~40% de código manteniendo 99.9% de disponibilidad (encuesta interna 2021), a cambio de exigir determinismo para *replay*, versionado de *workflows* y aislamiento multi-tenant frente a vecinos ruidosos.
+- **Netflix (DBLog y Delta — CDC con snapshots sin bloqueo):** Intercalado de *chunks* por clave primaria entre *low/high watermarks* sobre el log de transacciones (patrón adoptado por Debezium y Flink CDC), asumiendo consistencia eventual y permisos de escritura en origen.
+- **Stripe (Idempotencia transaccional por fases ACID):** Fases atómicas alrededor de mutaciones externas avanzando `recovery_point`, con bloqueo `locked_at` (`409`) y aislamiento `SERIALIZABLE` en el diseño de referencia.
+
+## Incidentes y post-mortems de referencia
+
+- **`INC-HEX-2022-WAL-CDC` (3–7 nov 2022 — Hex Technologies):** Al recrear el túnel EC2 de un conector CDC lógico (PostgreSQL 12 en RDS hacia Snowflake con Fivetran), el cambio de *host fingerprint* detuvo el consumo sin alertas; PostgreSQL retuvo WAL indefinidamente hasta llenar ~1.8 TB y tumbar `app.hex.tech` por 2 h 40 min. Motivó actualizar a PostgreSQL 13 para fijar límite máximo de retención de WAL en *replication slots* y alertas explícitas de desconexión.
+- *Patología de escritores obsoletos sin fencing (análisis Kleppmann / Chubby):* Cualquier actor mutante replicado sin generación monotónica validada en destino reproduce sobrescrituras zombi tras pausas GC o retardos (patología también observada en planos de control reales asignados a `M01` y `M04`).
+
+## Anti-patrones y trampas de nivel Senior
+
+1. **Monolito distribuido y partición por etiquetas semánticas:** Microservicios con tablas compartidas o llamadas síncronas encadenadas conservan un único *Architecture Quantum* multiplicando latencia y fragilidad.
+2. **Asumir que el orden en la partición del broker garantiza orden *end-to-end*:** Consumidores concurrentes rompen el orden FIFO; se requiere validación de versión o serialización por clave en destino (Saltzer et al.).
+3. **Tratar Sagas como ACID y olvidar compensaciones idempotentes:** Las Sagas carecen de aislamiento y sus compensaciones de dominio pueden reintentarse.
+4. **Locks distribuidos por TTL para corrección:** Alargar TTL o revalidar antes de escribir no protege contra pausas GC; sin consenso + *fencing token* validado en destino no hay corrección.
+5. **Mito del *Exactly-Once* extremo a extremo y llaves fuera de frontera atómica:** Generar `Idempotency-Key` dentro del bucle de reintentos o hacer `SELECT` previo no atómico rompe la garantía ante concurrencia.
+
+## Retos de validación (Post-Mortem y ADR)
+
+- **`CH-M05-PM5` (Post-Mortem — `INC-HEX-2022-WAL-CDC`):** Acoplamiento del almacenamiento primario a consumidores CDC, límites de retención de WAL, *fencing tokens* e idempotencia *end-to-end*.
+- **`CH-M05-ADR5` (ADR):** Criterios de partición (*Bounded Contexts*, *Architecture Quantum*, Conway), adopción mesurada de CQRS/*Event Sourcing* y compensaciones en Sagas.
+
+## Fuentes primarias y estatus normativo
+
+- **Papers y libros fundacionales (`paper` / `book-chapter` / `engineering-blog`):** Conway (1968), Evans (DDD 2003), Newman (*Building Microservices* 2.ª ed.), Ford et al. (*Software Architecture: The Hard Parts*), Richards & Ford (*Fundamentals of Software Architecture* 2.ª ed.), Fowler (*Event-Driven* 2017), Garcia-Molina & Salem (*Sagas* 1987), Richardson (*Microservices Patterns*), Morling (Debezium Outbox 2019), Kleppmann (DDIA; *How to do distributed locking* 2016), Burrows (Chubby 2006), Saltzer et al. (*End-to-End Arguments* 1984) y Helland (*Idempotence* / *Life beyond Distributed Transactions*).

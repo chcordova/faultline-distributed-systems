@@ -1,0 +1,253 @@
+---
+module_id: "M01"
+title: "Contratos, Red y Seguridad"
+goal: "Diseñar, endurecer y operar contratos de API, transporte moderno (HTTP/2, HTTP/3, TLS 1.3), tiempo real, identidad Zero Trust y protección de borde con idempotencia HTTP bajo fallos reales."
+status: "review"
+scope_boundaries:
+  in_scope:
+    - "Contratos de API (REST, GraphQL, gRPC) y semántica HTTP vigente (RFC 9110, RFC 10008 QUERY, RFC 9457 Problem Details)"
+    - "Pila de red y transporte moderno: DNS (RFC 1034/1035), TLS 1.3 (RFC 8446), HTTP/2 (RFC 9113), HTTP/3 (RFC 9114) y tiempo real (WebSockets, SSE, Long Polling)"
+    - "Topologías de borde (API Gateway, BFF) e identidad/seguridad: AuthN vs. AuthZ, JWT (RFC 7519/8725), OAuth 2.0 (RFC 9700), borrador OAuth 2.1, OIDC, mTLS (RFC 8705), DPoP (RFC 9449) y Zero Trust"
+    - "Protección de borde/API (rate limiting, load shedding básico, backoff con jitter en clientes HTTP) y contrato HTTP de idempotencia (borrador Idempotency-Key, fingerprinting, bloqueo en vuelo y retención)"
+  out_of_scope:
+    - "Garantías de idempotencia o semántica EOS interna de brokers y logs distribuidos (pertenece a M04)"
+    - "Idempotencia end-to-end de negocio, End-to-End Arguments, Transactional Outbox + CDC y consumidores idempotentes (pertenece a M05)"
+    - "Ingeniería de resiliencia sistémica a escala, amplificación multiplicativa en cadenas, retry budgets globales, bulkheads, backpressure y fallos metaestables (pertenece a M06)"
+    - "Caché HTTP avanzada en CDN, Tiered Caching, Anycast y Web Cache Poisoning (pertenece a M03)"
+axes:
+  - axis_id: "M01-A1"
+    title: "Contratos de API y semántica HTTP"
+    level_1: "Distingue REST, GraphQL y gRPC según caso de uso; aplica métodos seguros e idempotentes, códigos de estado (RFC 9110), método QUERY (RFC 10008) y errores estructurados (RFC 9457)."
+    level_2: "Evita connection pinning en gRPC/HTTP/2 mediante balanceo L7 o client-side, adopta QUERY frente a cuerpos en GET y gobierna evolución de contratos tipados y federados sin roturas."
+    level_3: "Evalúa trade-offs entre contratos binarios multiplexados y simplicidad de inspección/caché HTTP, diseñando federación de APIs (estilo Netflix Studio Edge) sin crear monolitos de borde."
+  - axis_id: "M01-A2"
+    title: "Red, transporte moderno y tiempo real"
+    level_1: "Explica resolución DNS (RFC 1034/1035), latencia RTT/TCP y HoL blocking, TLS 1.3 (RFC 8446), HTTP/2 (RFC 9113) vs. HTTP/3 sobre QUIC (RFC 9114), y contraste entre WebSocket, SSE y Long Polling."
+    level_2: "Optimiza reutilización de conexiones TCP/TLS en proxies, asegura renovación y monitorización independiente de certificados por dominio y previene buffering de intermediarios o tormentas de reconexión."
+    level_3: "Diseña transporte y borde resistentes a fallos globales de DNS/BGP y automatización defectuosa, ponderando borde stateless frente a stateful (estilo Slack Flannel) con canales de recuperación out-of-band."
+  - axis_id: "M01-A3"
+    title: "Topologías de borde, identidad y Zero Trust"
+    level_1: "Separa responsabilidades de API Gateway, Reverse Proxy y BFF; distingue autenticación (OIDC) de autorización delegada (OAuth 2.0 RFC 9700 y borrador OAuth 2.1) bajo principios Zero Trust (NIST SP 800-207)."
+    level_2: "Implementa validación estricta de JWT (RFC 8725: allowlist de algoritmos por kid, separación JWS/JWE), exige PKCE descartando flujos deprecados y vincula tokens al emisor mediante mTLS (RFC 8705) o DPoP (RFC 9449)."
+    level_3: "Pondera JWT stateless frente a sesiones con revocación inmediata, evita gateways sobrecargados con lógica de negocio y diseña planos de autorización resistentes a políticas defectuosas replicadas globalmente."
+  - axis_id: "M01-A4"
+    title: "Protección de borde e idempotencia HTTP"
+    level_1: "Diferencia rate limiting (429), load shedding por prioridad en borde (503), backoff exponencial con jitter en clientes HTTP y el estatus de borrador en evolución de la cabecera Idempotency-Key."
+    level_2: "Implementa contratos idempotentes en escrituras HTTP con llave por cliente, fingerprinting de payload (422/409), bloqueo de concurrencia en vuelo (409), puntos de recuperación atómicos y retención finita."
+    level_3: "Combina limitadores fail-open con load shedding diferenciado por criticidad y control de reintentos en clientes para contener reflujos y herd effects durante recuperaciones del plano de control."
+tradeoff_cards:
+  - card_id: "TO-M01-01"
+    title: "JWT stateless vs. Sesiones respaldadas en servidor"
+    decision: "Elegir entre tokens JWT autoverificables en el borde o sesiones opacas validadas contra un almacén centralizado."
+    options:
+      - "JWT stateless verificado localmente por firma criptográfica (RFC 7519/8725)"
+      - "Sesiones opacas o introspección centralizada contra almacén de sesiones"
+    gains:
+      - "Verificación local de baja latencia sin dependencia síncrona de un almacén central en cada petición"
+      - "Menor acoplamiento entre servicios de borde durante picos de lectura"
+    costs:
+      - "Se pierde la revocación inmediata simple mientras el token no expire"
+      - "Exige endurecer validación (RFC 8725), acortar vida útil y vincular el token al cliente con mTLS (RFC 8705) o DPoP (RFC 9449)"
+    when_to_choose: "Elegir JWT stateless de vida corta con sender-constraining cuando la latencia y desacople de verificación en el borde son críticos; elegir sesiones opacas cuando la revocación instantánea y control estricto de sesión prevalecen."
+  - card_id: "TO-M01-02"
+    title: "gRPC (HTTP/2) vs. REST / GraphQL"
+    decision: "Seleccionar el protocolo de contrato y serialización entre clientes externos, BFFs y comunicación interna entre servicios."
+    options:
+      - "gRPC sobre HTTP/2 con Protobuf"
+      - "REST sobre HTTP semántico (RFC 9110/10008/9457) o GraphQL tipado"
+    gains:
+      - "Contratos fuertemente tipados, serialización binaria eficiente, streaming bidireccional y multiplexación HTTP/2"
+      - "Menor sobrecarga de CPU/ancho de banda en llamadas internas de alta frecuencia"
+    costs:
+      - "Se pierde la simplicidad de inspección textual, depuración directa y caché HTTP estándar"
+      - "El balanceo L4 provoca connection pinning silencioso; obliga a desplegar balanceo L7 consciente de HTTP/2 o client-side"
+    when_to_choose: "Elegir gRPC para comunicación interna de alta densidad o streaming con balanceo L7/client-side resuelto; elegir REST para APIs públicas cacheables e interoperables, o GraphQL federado cuando múltiples clientes consumen grafos heterogéneos."
+  - card_id: "TO-M01-03"
+    title: "Idempotencia estricta en escrituras HTTP vs. Ejecución simple"
+    decision: "Determinar el nivel de rigor del contrato HTTP de idempotencia en operaciones mutantes (POST/PATCH) con efectos financieros o críticos."
+    options:
+      - "Idempotencia estricta (Idempotency-Key, fingerprinting, bloqueo en vuelo y persistencia de respuesta)"
+      - "Escrituras simples sin registro de llaves ni detección de concurrencia"
+    gains:
+      - "Protección determinista ante timeouts y reintentos ambiguos de clientes sin duplicar efectos"
+      - "Detección inmediata de reutilización indebida de llaves con payloads distintos (422/409)"
+    costs:
+      - "Se pierde simplicidad de implementación en endpoints mutantes"
+      - "Exige fingerprinting de parámetros, bloqueo de concurrencia en vuelo (409), persistencia atómica de respuestas y purga programada de retención"
+    when_to_choose: "Exigir idempotencia estricta en cualquier escritura no naturalmente idempotente con impacto económico o irreversible; evitarla solo en mutaciones triviales o naturalmente idempotentes donde el costo de estado no se justifica."
+challenges:
+  - challenge_id: "CH-M01-PM1"
+    type: "post-mortem"
+    title: "Caída global del plano de control y herd effect en recuperación"
+    scenario: "Un servicio regional de control de autorización y cuotas (estilo Google Cloud Service Control) recibe una actualización automática de políticas con campos en blanco replicada globalmente en segundos. Todos los binarios regionales entran en crash loop devolviendo HTTP 503; el tablero público de estado tarda en informar por depender del mismo plano, y tras mitigar el código, los reinicios simultáneos sin backoff ni jitter saturan la base de datos de políticas."
+    incident_id: "INC-GCP-2025-SERVICE-CONTROL"
+    deliverables:
+      - "Diagnóstico de causa raíz separando el defecto de código latente, la replicación instantánea de datos defectuosos y el acoplamiento del tablero de estado"
+      - "Diseño de mitigaciones: staggered data rollout con validación de esquema, política fail-open selectiva en comprobaciones auxiliares y load shedding en borde"
+      - "Plan de recuperación sin herd effect incorporando randomized exponential backoff con jitter y desacople out-of-band de telemetría y páginas de estado"
+  - challenge_id: "CH-M01-ADR1"
+    type: "adr"
+    title: "Endpoint de cobros con idempotencia HTTP y comunicación interna gRPC/HTTP2"
+    scenario: "Tu equipo diseña una API pública de pagos expuesta tras un API Gateway hacia microservicios internos comunicados por gRPC sobre HTTP/2 en Kubernetes. Debes prevenir cobros duplicados ante timeouts de red y evitar desequilibrio de carga cuando los pods de backend autoescalan."
+    deliverables:
+      - "Contrato HTTP externo con cabecera Idempotency-Key (etiquetada explícitamente como Internet-Draft en evolución), validación de fingerprint, manejo de concurrencia en vuelo (409 Conflict), errores RFC 9457 y ventana finita de retención"
+      - "Arquitectura de balanceo L7 consciente de HTTP/2 (o client-side en gRPC) justificando por qué el balanceo L4 TCP falla por connection pinning"
+      - "Matriz de seguridad de borde (OAuth 2.0 RFC 9700, validación JWT RFC 8725, sender-constraining con mTLS/DPoP) y consecuencias operativas aceptadas"
+incidents:
+  - "INC-META-2021-BGP-DNS"
+  - "INC-AWS-2025-DDB-DNS"
+  - "INC-GCP-2025-SERVICE-CONTROL"
+  - "INC-IPINFO-2025-TLS-EXPIRY"
+references:
+  - id: "RFC-9110"
+    title: "RFC 9110: HTTP Semantics (STD 97)"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "R. Fielding, M. Nottingham y J. Reschke, Eds. (2022), IETF RFC 9110 (STD 97)"
+    url: "https://datatracker.ietf.org/doc/rfc9110/"
+  - id: "RFC-10008"
+    title: "RFC 10008: The HTTP QUERY Method"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "IETF HTTP Working Group (httpbis, 2026), RFC 10008 — Norma vigente"
+  - id: "RFC-9457"
+    title: "RFC 9457: Problem Details for HTTP APIs"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "M. Nottingham, E. Wilde y S. Dalal (2023), IETF RFC 9457 (reemplaza a RFC 7807)"
+  - id: "RFC-9113"
+    title: "RFC 9113: HTTP/2"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "M. Thomson y C. Benfield, Eds. (2022), IETF RFC 9113"
+    url: "https://www.rfc-editor.org/rfc/rfc9113.html"
+  - id: "RFC-9114"
+    title: "RFC 9114: HTTP/3"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "M. Bishop, Ed. (2022), IETF RFC 9114 (complementado por RFC 9204 QPACK)"
+    url: "https://www.rfc-editor.org/info/rfc9114/"
+  - id: "RFC-8446"
+    title: "RFC 8446: The Transport Layer Security (TLS) Protocol Version 1.3"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "Eric Rescorla (2018), IETF RFC 8446"
+    url: "https://www.rfc-editor.org/rfc/rfc8446"
+  - id: "RFC-7519"
+    title: "RFC 7519: JSON Web Token (JWT)"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "M. Jones, J. Bradley y N. Sakimura (2015), IETF RFC 7519"
+    url: "https://www.rfc-editor.org/info/rfc7519/"
+  - id: "RFC-8725"
+    title: "RFC 8725: JSON Web Token Best Current Practices"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "Y. Sheffer, D. Hardt y M. Jones (2020), IETF RFC 8725"
+    url: "https://www.rfc-editor.org/info/rfc8725/"
+  - id: "RFC-9700"
+    title: "RFC 9700: Best Current Practice for OAuth 2.0 Security (BCP 240)"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "T. Lodderstedt, J. Bradley, A. Labunets y D. Fett (enero 2025), IETF RFC 9700 / BCP 240"
+    url: "https://www.rfc-editor.org/info/rfc9700/"
+  - id: "RFC-9449"
+    title: "RFC 9449: OAuth 2.0 Demonstrating Proof of Possession (DPoP)"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "D. Fett, B. Campbell, J. Bradley, T. Lodderstedt, M. Jones y D. Waite (2023), IETF RFC 9449 (complementa RFC 8705 mTLS)"
+    url: "https://datatracker.ietf.org/doc/html/rfc9449"
+  - id: "DRAFT-OAUTH-2-1"
+    title: "The OAuth 2.1 Authorization Framework"
+    source_type: "ietf-draft"
+    normative_status: "draft"
+    citation: "A. Parecki et al. (dic. 2026), IETF Internet-Draft draft-ietf-oauth-v2-1 (en evolución)"
+    url: "https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/"
+  - id: "DRAFT-IDEMPOTENCY-KEY"
+    title: "The Idempotency-Key HTTP Header Field"
+    source_type: "ietf-draft"
+    normative_status: "draft"
+    citation: "J. Jena, S. Dalal y D. Tishkin (nov. 2026), IETF Internet-Draft draft-ietf-httpapi-idempotency-key-header-09 (en evolución)"
+    url: "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/"
+  - id: "OIDC-CORE-1-0"
+    title: "OpenID Connect Core 1.0 (Errata 2)"
+    source_type: "official-spec"
+    normative_status: "standard"
+    citation: "N. Sakimura et al. (2023), OpenID Foundation (ITU-T X.1285 / ISO/IEC 26131)"
+    url: "https://openid.net/specs/openid-connect-core-1_0-errata2.txt"
+  - id: "NIST-SP-800-207"
+    title: "Zero Trust Architecture (NIST SP 800-207)"
+    source_type: "official-spec"
+    normative_status: "standard"
+    citation: "S. Rose, O. Borchert, S. Mitchell y S. Connelly (2020), NIST SP 800-207"
+    url: "https://www.nist.gov/publications/zero-trust-architecture-0"
+---
+
+# M01 — Contratos, Red y Seguridad
+
+## Propósito y fronteras del módulo
+
+Este módulo cubre la frontera externa e interna de comunicación de un sistema distribuido: diseño de contratos de API, semántica y transporte HTTP moderno, canales en tiempo real, topologías de borde, seguridad Zero Trust y protección de endpoints mediante *rate limiting* e idempotencia HTTP.
+
+- **En alcance (`in_scope`):** REST, GraphQL, gRPC, RFC 9110/10008/9457, DNS, TLS 1.3, HTTP/2, HTTP/3, WebSockets/SSE/Long Polling, API Gateway/BFF, OIDC, OAuth 2.0 (RFC 9700), borrador OAuth 2.1, JWT (RFC 7519/8725), mTLS/DPoP, protección de borde y contrato HTTP `Idempotency-Key`.
+- **Fuera de alcance (`out_of_scope`):** Semántica interna de brokers/EOS (`M04`), idempotencia *end-to-end* de negocio y *Transactional Outbox* (`M05`), ingeniería de resiliencia a escala y fallos metaestables sistémicos (`M06`), y caché HTTP avanzada en CDN/Anycast (`M03`).
+
+## Matriz de dominio (Niveles 1–3)
+
+### `M01-A1` — Contratos de API y semántica HTTP
+- **Nivel 1:** Distingue REST (Fielding), GraphQL (esquema tipado y *GraphQL over HTTP*) y gRPC (Protobuf/HTTP/2); aplica semántica HTTP (RFC 9110), método seguro con cuerpo `QUERY` (RFC 10008) y formato de errores estructurados (RFC 9457).
+- **Nivel 2:** Evita *connection pinning* en gRPC/HTTP/2 usando balanceo L7 o *client-side*, reemplaza cuerpos en `GET` por `QUERY` y gobierna la evolución retrocompatible de esquemas (Schema Registry).
+- **Nivel 3:** Evalúa eficiencia binaria y tipado frente a caché/inspeccionabilidad HTTP, escalando APIs heterogéneas mediante federación controlada (caso Netflix Studio Edge) sin concentrar lógica de producto en un monolito de borde.
+
+### `M01-A2` — Red, transporte moderno y tiempo real
+- **Nivel 1:** Explica jerarquía DNS (RFC 1034/1035), latencia RTT/*slow-start*/*HoL blocking* (Grigorik), TLS 1.3 (RFC 8446), HTTP/2 (RFC 9113) vs. HTTP/3 sobre QUIC/QPACK (RFC 9114/9204), y contraste entre WebSocket (RFC 6455), SSE (WHATWG Sec. 9.2) y *Long Polling* (RFC 6202).
+- **Nivel 2:** Optimiza reutilización de conexiones TCP/TLS en proxies de origen, separa certificados TLS por dominio con monitoreo externo independiente y controla reconexión SSE (`Last-Event-ID`, `204 No Content`) y *reconnection storms* de WebSockets.
+- **Nivel 3:** Diseña transporte y borde resistentes a fallos globales de DNS/BGP, evaluando borde *stateless* frente a *stateful* (caso Slack Flannel) con frenos globales de automatización y acceso *out-of-band*.
+
+### `M01-A3` — Topologías de borde, identidad y Zero Trust
+- **Nivel 1:** Delimita Reverse Proxy, API Gateway, Service Mesh y BFF (Newman); separa AuthN (OIDC Core 1.0 *ID Token*) de AuthZ delegada (OAuth 2.0 RFC 9700 y *Internet-Draft* OAuth 2.1) bajo arquitectura Zero Trust (NIST SP 800-207).
+- **Nivel 2:** Valida JWT estrictamente conforme a RFC 8725 (*allowlist* de `alg` por `kid`, separación JWS/JWE, prohibición de `none`), elimina flujos *Implicit*/*Password* en favor de PKCE y restringe tokens robables con mTLS (RFC 8705) o DPoP (RFC 9449).
+- **Nivel 3:** Decide entre JWT *stateless* y sesiones opacas según requisitos de revocación, evita gateways sobrecargados o AuthZ duplicada en BFFs y protege planos de control de políticas frente a propagación global instantánea de configuraciones defectuosas.
+
+### `M01-A4` — Protección de borde e idempotencia HTTP
+- **Nivel 1:** Distingue *rate limiting* (`429`, *Token Bucket*/GCRA), *load shedding* (`503`), *backoff* exponencial con *jitter* en clientes HTTP y el estado de *Internet-Draft* en evolución de `Idempotency-Key`.
+- **Nivel 2:** Implementa contratos idempotentes en `POST`/`PATCH` con índice único por cliente, *fingerprinting* del *payload* (`422`/`409`), bloqueo de concurrencia en vuelo (`409 Conflict`), fases atómicas con *recovery points* y ventana finita de retención.
+- **Nivel 3:** Combina limitadores con política *fail-open* y *load shedding* priorizado por criticidad para evitar tormentas de reintentos y *herd effects* tras recuperaciones.
+
+## Tarjetas de Trade-offs
+
+- **`TO-M01-01` — JWT stateless vs. Sesiones respaldadas en servidor:** Ganas verificación local sin salto a almacén central; pierdes revocación inmediata simple; costo: endurecimiento estricto (RFC 8725) y vinculación al emisor (mTLS/DPoP).
+- **`TO-M01-02` — gRPC (HTTP/2) vs. REST / GraphQL:** Ganas contratos tipados, serialización binaria y multiplexación; pierdes inspección simple y caché HTTP estándar; costo: balanceo L7 consciente de HTTP/2 o *client-side* para evitar *connection pinning*.
+- **`TO-M01-03` — Idempotencia estricta en escrituras HTTP vs. Ejecución simple:** Ganas seguridad determinista ante reintentos ambiguos; pierdes simplicidad en endpoints mutantes; costo: *fingerprinting*, bloqueo de concurrencia en vuelo y gestión del ciclo de retención.
+
+## Casos de ingeniería en producción (métricas contextualizadas)
+
+- **Cloudflare (Pingora en Rust reemplazando NGINX):** En un proxy de origen procesando más de 1 billón de peticiones HTTP diarias (escalando luego a más de 35M RPS), compartir conexiones entre hilos en Rust elevó la reutilización para un gran cliente de 87.1% a 99.92% (reducción de 160x en nuevas conexiones TCP/TLS), asumiendo el costo de mantener conformidad y parches de seguridad propios del parser HTTP.
+- **Stripe (Rate limiters en capas + idempotencia en PostgreSQL):** Cuatro limitadores coordinados culminando en un *Load Shedder* por prioridad de *workers* libres en modo *fail-open* ante caída de Redis, combinado con llaves `(user_id, idempotency_key)`, *fingerprinting*, bloqueo `locked_at` (`409`) y fases `SERIALIZABLE` con *recovery points* y purga finita.
+- **Netflix (Studio Edge con GraphQL Federation):** Evolución desde BFFs fragmentados y un monolito GraphQL hacia *Domain Graph Services* compuestos por un *Gateway* y *Schema Registry*, asumiendo saltos de red extra y mayor exigencia de observabilidad distribuida.
+- **Slack (Flannel — caché stateful en borde para WebSockets):** Bajo picos de 4 millones de WebSockets simultáneos y 600,000 consultas/s, el borde *stateful* redujo el *payload* de arranque entre 7x (equipos de 1,500 usuarios) y 44x (equipos de 32,000 usuarios) y recortó 5x los eventos de presencia, a cambio de perder la simplicidad *stateless*.
+
+## Incidentes y post-mortems de referencia
+
+- **`INC-META-2021-BGP-DNS` (4 oct 2021 — Meta):** Un comando de mantenimiento desconectó el *backbone* global y los *health checks* de DNS autoritativos retiraron simultáneamente todos los anuncios BGP (~6–7 h de caída global; pérdida de herramientas internas de diagnóstico). Exige frenos globales de retiro y canales *out-of-band*.
+- **`INC-AWS-2025-DDB-DNS` (19–20 oct 2025 — AWS US-EAST-1):** Una condición de carrera entre *DNS Enactors* borró todas las IPs del endpoint regional de DynamoDB (~15 h de impacto en cascada), agravada al recuperar el DNS por un *thundering herd* de reintentos de EC2/Lambda. Exige versionado atómico y guardas contra registros vacíos.
+- **`INC-GCP-2025-SERVICE-CONTROL` (12 jun 2025 — Google Cloud):** Una política con campos en blanco replicada globalmente en Spanner provocó un *null pointer crash loop* (HTTP `503`) en binarios de Service Control sin *feature flag* (~3 h de mitigación primaria); en `us-central1` los reinicios simultáneos sin *randomized exponential backoff* generaron un *herd effect*, mientras la página de estado tardó ~1 h en informar por acoplamiento.
+- **`INC-IPINFO-2025-TLS-EXPIRY` (17 sep 2025 — IPinfo):** Expiración de un único certificado TLS multidominio tras fallo silencioso de renovación ACME DNS-01 (2 h 36 min de caída HTTPS total). Exige certificados separados por dominio y monitorización TLS externa independiente.
+
+## Anti-patrones y trampas de nivel Senior
+
+1. **Balanceo L4 sobre gRPC/HTTP/2:** Provoca *connection pinning* hacia pods antiguos al autoescalar.
+2. **Usar OAuth 2.0 como AuthN y validar JWT permisivamente:** Confundir *access token* con *ID Token*, mantener flujos *Implicit*/*Password* o aceptar `alg` sin *allowlist* ligada al `kid`.
+3. **Idempotencia *check-then-act*:** Omitir bloqueo en vuelo (`409`), *fingerprinting* del *payload* y retención finita permite cobros dobles bajo reintentos concurrentes.
+4. **Reintentos sin *jitter* y ausencia de *load shedding*:** El *rate limiting* por cliente (`429`) no reemplaza el descarte por criticidad (`503`) ni el *backoff* aleatorizado en recuperaciones.
+5. **Gateways sobrecargados e intermediarios en tiempo real:** Acumular lógica de producto en el gateway o ignorar *buffering* de proxies, reconexión SSE y límites de conexiones abiertas (RFC 6202).
+
+## Retos de validación (Post-Mortem y ADR)
+
+- **`CH-M01-PM1` (Post-Mortem — `INC-GCP-2025-SERVICE-CONTROL`):** Diagnóstico de replicación instantánea de políticas defectuosas, acoplamiento del tablero de estado, *herd effect* en recuperación, *fail-open* selectivo y *load shedding*.
+- **`CH-M01-ADR1` (ADR):** Diseño de endpoint de cobros con `Idempotency-Key` (*fingerprint*, bloqueo en vuelo, retención, RFC 9457), balanceo L7/HTTP2 para gRPC interno y seguridad de borde (RFC 9700, RFC 8725, mTLS/DPoP).
+
+## Fuentes primarias y estatus normativo
+
+- **Normas IETF y especificaciones vigentes (`standard`):** `RFC 9110` (HTTP Semantics), `RFC 10008` (HTTP QUERY), `RFC 9457` (Problem Details), `RFC 9113` (HTTP/2), `RFC 9114` (HTTP/3), `RFC 8446` (TLS 1.3), `RFC 7519` (JWT), `RFC 8725` (JWT BCP), `RFC 9700` (OAuth 2.0 Security BCP 240), `RFC 9449` (DPoP), OpenID Connect Core 1.0 y NIST SP 800-207 (Zero Trust).
+- **Borradores IETF en evolución (`draft` — NO presentar como estándares cerrados):** `OAuth 2.1` (`draft-ietf-oauth-v2-1`) y cabecera `Idempotency-Key` (`draft-ietf-httpapi-idempotency-key-header-09`).

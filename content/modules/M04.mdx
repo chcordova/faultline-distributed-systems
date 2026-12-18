@@ -1,0 +1,256 @@
+---
+module_id: "M04"
+title: "Sistemas Distribuidos, Teoría y Mensajería"
+goal: "Dominar la escalabilidad cuantitativa (Amdahl y USL), balanceo L4/L7 moderno, mensajería y event streaming (Kafka/KRaft vs. brokers), modelos de consistencia (CAP/PACELC), consenso (FLP/Paxos/Raft) y gestión del tiempo en sistemas distribuidos."
+status: "review"
+scope_boundaries:
+  in_scope:
+    - "Balanceo de carga L4/L7 (ECMP, DSR, Maglev, Katran eBPF/XDP), Power of Two Choices, Consistent Hashing con Bounded Loads y subsetting determinista"
+    - "Escalado vertical vs. horizontal mediante Ley de Amdahl y Universal Scalability Law (USL) aplicadas a arquitectura de clústeres"
+    - "Comunicación síncrona vs. asíncrona, message brokers tradicionales (RabbitMQ Quorum Queues, SQS) vs. event streaming (Kafka, KRaft/KIP-500, límites de EOS interno del broker)"
+    - "Teoría de consistencia y consenso: CAP, PACELC, linearizability, garantías de sesión/eventualidad, FLP, Paxos, Raft y relojes (lógicos de Lamport, físicos NTP/PTP, HLC, TrueTime y clock skew/leap seconds)"
+  out_of_scope:
+    - "Ley de Little y USL aplicadas específicamente a connection pools y contención de motores de BD (pertenece a M02)"
+    - "Idempotencia end-to-end de negocio, Transactional Outbox + CDC, Sagas y fencing tokens aplicados a flujos de aplicación (pertenece a M05)"
+    - "Contrato HTTP de idempotencia y protección de borde API (pertenece a M01)"
+    - "Resiliencia sistémica multi-capa, retry budgets, load shedding global, observabilidad OTel y DR multi-región (pertenece a M06)"
+axes:
+  - axis_id: "M04-A1"
+    title: "Escalabilidad cuantitativa y balanceo de carga (L4/L7)"
+    level_1: "Contrasta escalado vertical vs. horizontal con la Ley de Amdahl (fracción serial) y la Universal Scalability Law (costo cuadrático de coherencia y escalabilidad retrógrada), y distingue balanceo DNS, L4 (ECMP, DSR, Maglev) y L7."
+    level_2: "Aplica Power of Two Choices (P2C), Consistent Hashing con nodos virtuales y Bounded Loads contra hot keys (evitando cascaded overflow), junto con subsetting determinista para eliminar conexiones N x M."
+    level_3: "Evalúa diseños de balanceo L4 en software (Maglev y Katran eBPF/XDP con restricciones DSR/MTU/MSS) y decide cuándo priorizar shared-nothing o escalado vertical antes de distribuir estado mutable."
+  - axis_id: "M04-A2"
+    title: "Comunicación asíncrona, message brokers y event streaming"
+    level_1: "Diferencia invocación síncrona frente a mensajería asíncrona y selecciona entre message brokers tradicionales (RabbitMQ, SQS) y logs distribuidos de event streaming (Apache Kafka)."
+    level_2: "Configura garantías de entrega y durabilidad (Quorum Queues sobre Raft y publisher confirms en RabbitMQ; particionamiento, consumer groups, KRaft/KIP-500 y límites reales del protocolo EOS en Kafka sin auto-commit ingenuo)."
+    level_3: "Evalúa compromisos entre throughput secuencial, replay multi-consumidor, orden intraparticón, rebalanceo y retención, contrastando hallazgos empíricos de auditorías Jepsen (Redpanda y Bufstream/Kafka)."
+  - axis_id: "M04-A3"
+    title: "Modelos de consistencia, CAP/PACELC y consenso distribuido"
+    level_1: "Formula con rigor CAP (Gilbert & Lynch), PACELC (Abadi/Golab), linearizability (Herlihy & Wing) frente a consistencia eventual y de sesión, imposibilidad FLP y los principios de Paxos y Raft."
+    level_2: "Desmonta la falacia de que R + W > N implica linearizabilidad bajo lecturas concurrentes o sloppy quorums, y explica por qué consenso en un orquestador (Raft) no impide split-brain de datos en replicación asíncrona sin fencing."
+    level_3: "Selecciona el punto operativo en PACELC (PC/EC vs. PA/EL) según requisitos de latencia en régimen normal y comportamiento ante particiones, impidiendo promociones inter-regionales incompatibles con la latencia de aplicación."
+  - axis_id: "M04-A4"
+    title: "Tiempo físico, relojes lógicos, HLC, TrueTime y clock skew"
+    level_1: "Explica deriva de relojes físicos NTPv4 (RFC 5905) y PTP (IEEE 1588), leap seconds, diferencia entre reloj de pared (CLOCK_REALTIME) y reloj monotónico (CLOCK_MONOTONIC), relojes de Lamport, HLC y TrueTime."
+    level_2: "Garantiza el uso exclusivo de CLOCK_MONOTONIC para RTT, timeouts, TTLs y leases evitando saltos negativos (incidente Cloudflare 2017), y evita mezclar fuentes de tiempo con y sin leap second smearing."
+    level_3: "Contrasta arquitecturas de tiempo global como Google Spanner (TrueTime con hardware GPS/atómico y commit-wait para Strict Serializability) frente a CockroachDB (HLC sobre NTP con ventana de incertidumbre y límite causal en claves disjuntas)."
+tradeoff_cards:
+  - card_id: "TO-M04-01"
+    title: "Event Streaming (Kafka) vs. Message Broker tradicional (RabbitMQ / SQS)"
+    decision: "Elegir entre un log distribuido inmutable por particiones o un broker orientado a colas con enrutamiento y acuse por mensaje."
+    options:
+      - "Event Streaming distribuido (Apache Kafka / KRaft)"
+      - "Message Broker tradicional (RabbitMQ Quorum Queues / Amazon SQS)"
+    gains:
+      - "Kafka aporta replay histórico, altísimo throughput secuencial y múltiples consumer groups independientes leyendo el mismo flujo"
+      - "Brokers tradicionales ofrecen semántica nativa de cola por mensaje, enrutamiento flexible y acuse individual sin acoplar paralelismo a particiones"
+    costs:
+      - "Kafka pierde semántica simple de cola individual y orden global entre particiones; exige gestionar particiones, rebalanceo y retención"
+      - "Brokers clásicos carecen de replay masivo eficiente y en configuraciones sin consenso (Classic Mirrored Queues eliminadas en RabbitMQ 4.0) perdían mensajes ante particiones"
+    when_to_choose: "Elegir Kafka cuando múltiples consumidores requieren replay, alto throughput sostenido y orden por clave de partición; elegir RabbitMQ Quorum Queues o SQS para colas de tareas con procesamiento independiente por mensaje."
+  - card_id: "TO-M04-02"
+    title: "CAP / PACELC — Consistencia fuerte vs. Disponibilidad y Latencia"
+    decision: "Determinar si un sistema replicado sacrifica disponibilidad en particiones y latencia en régimen normal para preservar linearizabilidad."
+    options:
+      - "Consistencia fuerte basada en quórum/consenso (PC/EC: Paxos, Raft, Spanner)"
+      - "Alta disponibilidad y baja latencia local con consistencia eventual o de sesión (PA/EL)"
+    gains:
+      - "La consistencia fuerte entrega historial lineal y reglas simples bajo concurrencia sin reconciliación compleja"
+      - "La postura PA/EL mantiene baja latencia en régimen normal y disponibilidad local ante particiones de red"
+    costs:
+      - "La consistencia fuerte paga latencia obligatoria de quórum/consenso (y commit-wait en Spanner) y rechaza escrituras en particiones minoritarias"
+      - "La eventualidad expone anomalías de concurrencia, divergencia de ramas y complejidad de resolución en aplicación"
+    when_to_choose: "Exigir PC/EC en metadatos de control, coordinación de líderes, inventarios o saldos críticos; adoptar PA/EL solo donde la baja latencia o continuidad local superen el costo de reconciliar conflictos."
+  - card_id: "TO-M04-03"
+    title: "Relojes físicos / NTP vs. Relojes lógicos, HLC y TrueTime"
+    decision: "Elegir el mecanismo de medición de intervalos y ordenamiento de eventos en un sistema distribuido."
+    options:
+      - "Reloj de pared físico (NTP / CLOCK_REALTIME)"
+      - "CLOCK_MONOTONIC para duraciones + relojes lógicos / HLC / TrueTime para ordenamiento distribuido"
+    gains:
+      - "Los relojes físicos son simples de inspeccionar y ubicuos para timestamps informativos de auditoría"
+      - "CLOCK_MONOTONIC elimina retrocesos en intervalos, y HLC/TrueTime permiten orden causal o consistencia externa acotada"
+    costs:
+      - "Confiar orden o duraciones a CLOCK_REALTIME expone el sistema a clock skew, pánicos por leap seconds y corrupción de leases"
+      - "TrueTime exige hardware GPS/atómico y espera commit-wait; HLC sobre NTP exige acotar max_offset y gestionar ventanas de incertidumbre"
+    when_to_choose: "Usar siempre CLOCK_MONOTONIC para timeouts, RTT y leases; usar HLC sobre NTP en infraestructura commodity cuando baste serializabilidad con incertidumbre acotada, o TrueTime/consenso cuando se requiera consistencia externa estricta."
+challenges:
+  - challenge_id: "CH-M04-PM4"
+    type: "post-mortem"
+    title: "Partición de red, failover Raft y split-brain en datos"
+    scenario: "Una pérdida de conectividad de 43 segundos aísla el centro de datos primario de la Costa Este. Un orquestador basado en Raft alcanza quórum fuera de la región aislada y promueve réplicas MySQL en la Costa Oeste. Al restaurarse el enlace, los antiguos primarios conservan cientos de escrituras locales no replicadas mientras las aplicaciones ya escribieron en los nuevos primarios, generando split-brain con ramas divergentes."
+    incident_id: "INC-GITHUB-2018-RAFT-SPLIT-BRAIN"
+    deliverables:
+      - "Explicación técnica de por qué el consenso Raft en el plano de control no evita split-brain en el plano de datos bajo replicación asíncrona sin fencing"
+      - "Análisis de riesgos de failover automático inter-regional frente a latencia aplicativa y justificación de la postura de recuperación CP (fail-forward sin pérdida definitiva)"
+      - "Controles de tiempo y detección de fallos especificando el uso obligatorio de CLOCK_MONOTONIC frente a CLOCK_REALTIME y prevención de saltos por leap seconds"
+  - challenge_id: "CH-M04-ADR4"
+    type: "adr"
+    title: "Selección entre log distribuido (Kafka) vs. broker tradicional y modelo de consistencia"
+    scenario: "Tu organización diseña la columna vertebral de mensajería para eventos de pedidos consumidos por facturación, analítica y notificaciones, con requisitos de escalado horizontal y tolerancia a particiones de red."
+    deliverables:
+      - "Matriz de decisión entre Apache Kafka (KRaft) y RabbitMQ Quorum Queues / SQS evaluando orden, replay, consumer groups y modelo operativo"
+      - "Delimitación explícita de los límites del protocolo EOS interno de Kafka (hallazgos Jepsen Bufstream 2024) frente a at-least-once + consumidores idempotentes"
+      - "Posición arquitectónica en CAP/PACELC y plan de escalado cuantitativo aplicando Ley de Amdahl, USL y balanceo con Consistent Hashing with Bounded Loads / P2C"
+incidents:
+  - "INC-GITHUB-2018-RAFT-SPLIT-BRAIN"
+  - "INC-CLOUDFLARE-2017-LEAP-SECOND"
+  - "INC-JEPSEN-2024-BUFSTREAM-KAFKA"
+  - "INC-JEPSEN-2022-REDPANDA"
+references:
+  - id: "RFC-5905"
+    title: "RFC 5905: Network Time Protocol Version 4 (NTPv4)"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "D. Mills, J. Martin, J. Burbank y W. Kasch (2010), IETF RFC 5905"
+    url: "https://www.rfc-editor.org/info/rfc5905/"
+  - id: "IEEE-1588-2019"
+    title: "IEEE 1588-2019: Precision Clock Synchronization Protocol (PTP)"
+    source_type: "official-spec"
+    normative_status: "standard"
+    citation: "IEEE Standards Association (2019), IEEE Std 1588-2019"
+    url: "https://standards.ieee.org/standard/1588-2019.html"
+  - id: "KARGER-1997-CONSISTENT-HASHING"
+    title: "Consistent Hashing and Random Trees"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "D. Karger, E. Lehman, T. Leighton, R. Panigrahy, M. Levine y D. Lewin (1997), ACM STOC '97, pp. 654–663"
+    url: "https://www.cs.princeton.edu/courses/archive/fall09/cos518/papers/chash.pdf"
+  - id: "MIRROKNI-2018-BOUNDED-LOADS"
+    title: "Consistent Hashing with Bounded Loads"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "V. Mirrokni, M. Thorup y M. Zadimoghaddam (2018), ACM-SIAM SODA '18, pp. 587–604"
+    url: "https://arxiv.org/pdf/1608.01350"
+  - id: "MITZENMACHER-2001-P2C"
+    title: "The Power of Two Choices in Randomized Load Balancing"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Michael Mitzenmacher (2001), IEEE TPDS, Vol. 12, n.º 10, pp. 1094–1104"
+    url: "https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf"
+  - id: "GUNTHER-2008-USL"
+    title: "A General Theory of Computational Scalability Based on Rational Functions (USL)"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Neil J. Gunther (2007/2008), arXiv:0808.1431 (junto con Gene M. Amdahl, AFIPS '67)"
+    url: "https://arxiv.org/pdf/0808.1431"
+  - id: "KREPS-2011-KAFKA"
+    title: "Kafka: a Distributed Messaging System for Log Processing"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Jay Kreps, Neha Narkhede y Jun Rao (2011), NetDB '11"
+    url: "https://notes.stephenholiday.com/Kafka.pdf"
+  - id: "GILBERT-LYNCH-2012-CAP"
+    title: "Perspectives on the CAP Theorem"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Seth Gilbert y Nancy Lynch (2002, 2012); complementado por M. Kleppmann (2015), A Critique of the CAP Theorem"
+    url: "https://dspace.mit.edu/entities/publication/dfcb6512-af44-4fc9-8e8b-1a8f28f1b53a"
+  - id: "GOLAB-2018-PACELC"
+    title: "Proving PACELC (y PACELC, Abadi 2012)"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Daniel Abadi (2012), IEEE Computer; Wojciech Golab (2018), Proving PACELC"
+    url: "https://uwaterloo.ca/distributed-algorithms-systems-lab/sites/default/files/uploads/files/proving_pacelc.pdf"
+  - id: "HERLIHY-WING-1990"
+    title: "Linearizability: A Correctness Condition for Concurrent Objects"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Maurice Herlihy y Jeannette M. Wing (1990), ACM TOPLAS"
+    url: "https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf"
+  - id: "FLP-1985"
+    title: "Impossibility of Distributed Consensus with One Faulty Process (FLP)"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "M. J. Fischer, N. A. Lynch y M. S. Paterson (1985), JACM '85"
+    url: "https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf"
+  - id: "ONGARO-2014-RAFT"
+    title: "In Search of an Understandable Consensus Algorithm (Raft)"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "Diego Ongaro y John Ousterhout (2014), USENIX ATC '14 (complementa Lamport 1998, The Part-Time Parliament)"
+    url: "https://web.stanford.edu/~ouster/cgi-bin/papers/raft-atc14"
+  - id: "CORBETT-2012-SPANNER"
+    title: "Spanner: Google's Globally-Distributed Database (TrueTime)"
+    source_type: "paper"
+    normative_status: "non-normative"
+    citation: "James C. Corbett et al. (2012), USENIX OSDI '12 (complementado por Kulkarni et al. 2014, HLC)"
+    url: "https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett"
+  - id: "JEPSEN-2024-BUFSTREAM"
+    title: "Jepsen: Bufstream 0.1.0 (y auditoría de protocolo transaccional Kafka)"
+    source_type: "engineering-blog"
+    normative_status: "non-normative"
+    citation: "Kyle Kingsbury / Jepsen (oct.–nov. 2024; complementado por Redpanda 21.10.1, abr. 2022 y CockroachDB, 2016)"
+    url: "https://jepsen.io/analyses/bufstream-0.1.0"
+---
+
+# M04 — Sistemas Distribuidos, Teoría y Mensajería
+
+## Propósito y fronteras del módulo
+
+Este módulo fundamenta la ingeniería de sistemas distribuidos sobre leyes cuantitativas de escalabilidad, balanceo de carga L4/L7, plataformas de mensajería y *event streaming*, teoría formal de consistencia y consenso, y límites físicos de los relojes.
+
+- **En alcance (`in_scope`):** Ley de Amdahl, USL general, balanceo L4/L7 (*Maglev*, *Katran*, P2C, *Consistent Hashing* con *Bounded Loads*), *brokers* vs. *event streaming* (Kafka/KRaft, RabbitMQ *Quorum Queues*, SQS), CAP/PACELC, *linearizability*, FLP, Paxos/Raft y relojes (NTPv4, PTP, Lamport, HLC, *TrueTime*).
+- **Fuera de alcance (`out_of_scope`):** Ley de Little y USL en *connection pools* de BD (`M02`), idempotencia *end-to-end* de negocio y *Outbox*/Sagas (`M05`), contratos HTTP (`M01`) y resiliencia sistémica/DR multi-región (`M06`).
+
+## Matriz de dominio (Niveles 1–3)
+
+### `M04-A1` — Escalabilidad cuantitativa y balanceo de carga (L4/L7)
+- **Nivel 1:** Contrasta escalado vertical y horizontal aplicando la Ley de Amdahl y la Universal Scalability Law (USL: contención serial y costo cuadrático de coherencia), y diferencia DNS, L4 (*ECMP*, *DSR*, *Maglev*) y L7.
+- **Nivel 2:** Implementa *Power of Two Choices* (Mitzenmacher 2001), *Consistent Hashing* (Karger 1997) con *Bounded Loads* (Mirrokni 2018) evitando *cascaded overflow*, y *subsetting* determinista para eliminar conexiones `N x M`.
+- **Nivel 3:** Evalúa balanceo L4 en software (Meta Katran con eBPF/XDP en modo DSR y sus restricciones de MTU/MSS) y determina cuándo optar por *shared-nothing* o escalado vertical antes de distribuir estado mutable.
+
+### `M04-A2` — Comunicación asíncrona, message brokers y event streaming
+- **Nivel 1:** Distingue comunicación síncrona frente a mensajería asíncrona y selecciona entre *message brokers* tradicionales (RabbitMQ, SQS) y logs distribuidos de *event streaming* (Apache Kafka).
+- **Nivel 2:** Configura durabilidad real (*Quorum Queues* sobre Raft y *publisher confirms* en RabbitMQ; particiones, *consumer groups*, KRaft/KIP-500 y límites de EOS en Kafka evitando *auto-commit* prematuro).
+- **Nivel 3:** Contrasta *throughput* secuencial y *replay* contra orden intraparticón, rebalanceo y retención, incorporando la evidencia empírica de auditorías Jepsen (Redpanda 2022 y Bufstream/protocolo transaccional Kafka 2024).
+
+### `M04-A3` — Modelos de consistencia, CAP/PACELC y consenso distribuido
+- **Nivel 1:** Define CAP (Gilbert & Lynch), PACELC (Abadi/Golab), *linearizability* (Herlihy & Wing) frente a consistencia eventual y de sesión, imposibilidad FLP (1985), Paxos (Lamport) y Raft (Ongaro & Ousterhout).
+- **Nivel 2:** Refuta la creencia de que `R + W > N` garantice *linearizability* bajo concurrencia o *sloppy quorums*, y demuestra por qué el consenso Raft en un orquestador no impide *split-brain* en datos con replicación asíncrona sin *fencing*.
+- **Nivel 3:** Elige la postura PACELC (PC/EC vs. PA/EL) según costo de latencia en régimen normal y riesgo ante particiones, bloqueando promociones automáticas inter-regionales incompatibles con la latencia de la aplicación.
+
+### `M04-A4` — Tiempo físico, relojes lógicos, HLC, TrueTime y clock skew
+- **Nivel 1:** Explica NTPv4 (RFC 5905), PTP (IEEE 1588), *leap seconds*, diferencia entre `CLOCK_REALTIME` y `CLOCK_MONOTONIC`, relojes lógicos de Lamport (1978), HLC (Kulkarni 2014) y *TrueTime* (Spanner).
+- **Nivel 2:** Usa exclusivamente `CLOCK_MONOTONIC` para medir RTT, *timeouts*, TTLs y *leases*, y evita mezclar fuentes con y sin *leap second smearing* en el mismo clúster.
+- **Nivel 3:** Compara Google Spanner (*TrueTime* con hardware GPS/atómico + *commit-wait* para consistencia externa) frente a CockroachDB (HLC sobre NTP con ventana `max_offset` y sacrificio de orden causal en claves disjuntas).
+
+## Tarjetas de Trade-offs
+
+- **`TO-M04-01` — Event Streaming (Kafka) vs. Message Broker tradicional:** Ganas *replay*, *throughput* secuencial y múltiples *consumer groups*; pierdes semántica nativa de cola por mensaje y orden global entre particiones; costo: particiones, rebalanceo y retención.
+- **`TO-M04-02` — CAP/PACELC — Consistencia fuerte vs. Disponibilidad/Latencia:** Ganas historial lineal y reglas simples bajo concurrencia; pierdes disponibilidad parcial en particiones o latencia en régimen normal; costo: latencia de quórum/consenso.
+- **`TO-M04-03` — Relojes físicos/NTP vs. Relojes lógicos/HLC/TrueTime:** Ganas simplicidad de *wall-clock*; pierdes orden causal y expones intervalos/*leases* a *clock skew* o *leap seconds*; costo: `CLOCK_MONOTONIC` para intervalos y HLC/acotación de incertidumbre para orden.
+
+## Casos de ingeniería en producción (métricas contextualizadas)
+
+- **Meta (Katran L4LB con eBPF/XDP y Maglev):** Sustituyó IPVS+ExaBGP por eBPF/XDP sin bloqueos y tabla Maglev que cabe en caché L1, consumiendo prácticamente cero CPU en reposo (a diferencia de DPDK) para co-ubicarse con aplicaciones, a cambio de exigir DSR, red L3, paquetes <= 3.5 KB y ajuste de MTU/MSS.
+- **Vimeo (Consistent Hashing with Bounded Loads en HAProxy):** Contuvo *hot spots* de videos virales manteniendo afinidad bajo autoescalado; según Google Research, redujo casi 8x el ancho de banda hacia la caché compartida, asumiendo duplicación controlada en nodos vecinos.
+- **LinkedIn y Confluent (Kafka a escala y migración a KRaft/KIP-500):** Escalando a >100 clústeres, >4,000 brokers, 7M particiones y >7 billones de mensajes diarios, ZooKeeper se volvió cuello de botella de metadatos; KRaft sustituyó ZooKeeper con quórum Raft interno hasta su eliminación en Kafka 4.0.
+- **Google Spanner vs. CockroachDB (TrueTime vs. HLC):** Spanner garantiza *Strict Serializability* pagando hardware GPS/atómico y *commit-wait* (incertidumbre habitualmente < 10 ms); CockroachDB corre en hardware *commodity* con HLC sobre NTP (`max_offset` 250–500 ms), evitando *commit-wait* universal pero sacrificando orden causal entre claves disjuntas (verificado por Jepsen 2016).
+
+## Incidentes y post-mortems de referencia
+
+- **`INC-GITHUB-2018-RAFT-SPLIT-BRAIN` (21–22 oct 2018 — GitHub):** Una partición de 43 s llevó a *Orchestrator* (Raft) a promover réplicas MySQL de Costa Oeste mientras los primarios originales de Costa Este retenían escrituras no replicadas (954 escrituras en un clúster crítico), provocando *split-brain* y 24 h 11 min de degradación recuperadas bajo postura CP con cero pérdida definitiva de datos.
+- **`INC-CLOUDFLARE-2017-LEAP-SECOND` (1 ene 2017 — Cloudflare):** Un *leap second* hizo retroceder el reloj de pared 1 s; RRDNS calculó RTT negativos con `time.Now()` no monotónico y entró en pánico al invocar `rand.Int63n()` con argumento negativo (parcheado en 90 min en nodos críticos; cierre 06:45 UTC).
+- **`INC-JEPSEN-2024-BUFSTREAM-KAFKA` (oct–nov 2024 — Jepsen):** Auditoría empírica de Bufstream 0.1.0 que expuso también fallos en el protocolo transaccional de Apache Kafka (escrituras transaccionales perdidas, lecturas abortadas, *torn transactions* y bloqueos en `Consumer.close()`).
+- **`INC-JEPSEN-2022-REDPANDA` (abr 2022 — Jepsen):** Auditoría de Redpanda 21.10.1 que encontró 3 fallos de vivacidad y 7 de seguridad bajo particiones, incluyendo pérdida de escrituras confirmadas.
+- *Contexto evolutivo documental (no incidente primario):* La transición de RabbitMQ desde *Classic Mirrored Queues* (eliminadas en RabbitMQ 4.0) hacia *Quorum Queues* basadas en Raft documenta históricamente la necesidad de consenso por mayoría en colas replicadas; la referencia histórica de Jepsen 2014 sobre RabbitMQ se cita únicamente como contexto evolutivo conforme a la gobernanza del Hito 1.
+
+## Anti-patrones y trampas de nivel Senior
+
+1. **Creer que `R + W > N` garantiza *linearizability* y reducir CAP a "elige 2 de 3":** Ignora lecturas concurrentes sobre escrituras parciales, *sloppy quorums* y el eje normal de PACELC.
+2. **Confiar corrección de estado a locks por TTL sin *fencing*:** Pausas GC y saltos de reloj producen escritores zombi.
+3. **Suponer escalado horizontal lineal e ignorar acoplamiento `N x M`:** Ignorar la coherencia en la USL induce escalabilidad retrógrada y saturación de conexiones *all-to-all*.
+4. **Confundir EOS del broker con *exactly-once* extremo a extremo:** Las transacciones Kafka/SQS FIFO no cubren efectos sobre BD o APIs externas; el *auto-commit* rompe durabilidad.
+5. **Reintentos síncronos apilados sin *jitter*, *retry budgets* ni *deadlines*:** Amplifican fallos exponencialmente en cadenas de servicios.
+
+## Retos de validación (Post-Mortem y ADR)
+
+- **`CH-M04-PM4` (Post-Mortem — `INC-GITHUB-2018-RAFT-SPLIT-BRAIN`):** Por qué el consenso en el orquestador no evita *split-brain* de datos con replicación asíncrona sin *fencing*, riesgos de *failover* inter-regional y uso de `CLOCK_MONOTONIC` vs. `CLOCK_REALTIME`.
+- **`CH-M04-ADR4` (ADR):** Criterios de selección entre *event streaming* (Kafka/KRaft) y *message broker* (RabbitMQ Quorum Queues/SQS), límites de EOS *end-to-end*, CAP/PACELC y escalado bajo Amdahl/USL.
+
+## Fuentes primarias y estatus normativo
+
+- **Estándares vigentes (`standard`):** `RFC 5905` (NTPv4), `IEEE 1588-2019` (PTP) y OASIS AMQP 1.0.
+- **Literatura fundacional y auditorías (`paper` / `engineering-blog`):** Karger (1997), Mirrokni et al. (Bounded Loads 2018), Mitzenmacher (P2C 2001), Gunther (USL 2008) / Amdahl (1967), Kreps et al. (Kafka 2011), Gilbert & Lynch (CAP), Abadi / Golab (PACELC), Herlihy & Wing (1990), FLP (1985), Lamport (1978, Paxos 1998), Ongaro & Ousterhout (Raft 2014), Corbett et al. (Spanner 2012), Kulkarni et al. (HLC 2014) y auditorías Jepsen (2016, 2022, 2024).
