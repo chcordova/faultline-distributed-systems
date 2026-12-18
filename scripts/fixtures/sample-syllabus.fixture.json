@@ -1,0 +1,88 @@
+{
+  "project": "Syllabus Booster: Arquitectura de Sistemas Distribuidos",
+  "schema_version": "1.0.0",
+  "reference_notebook": "Syllabus Booster: Arquitectura de Sistemas Distribuidos",
+  "governance": {
+    "primary_sources_only": true,
+    "distinguish_standards_vs_drafts": true,
+    "unique_incident_per_module": true,
+    "non_overlapping_module_boundaries": true
+  },
+  "modules": [
+    {
+      "module_id": "M01",
+      "title": "[FIXTURE] Módulo sintético de verificación de esquema",
+      "goal": "[FIXTURE] Verificar el cumplimiento estructural de IDs canónicos, ejes, tarjetas de trade-offs, retos y fuentes antes de generar M01-M06.",
+      "status": "fixture",
+      "scope_boundaries": {
+        "in_scope": [
+          "[FIXTURE] Validación sintética de frontmatter y catálogo JSON"
+        ],
+        "out_of_scope": [
+          "[FIXTURE] Contenido definitivo de módulos M01-M06"
+        ]
+      },
+      "axes": [
+        {
+          "axis_id": "M01-A1",
+          "title": "[FIXTURE] Eje de prueba de taxonomía",
+          "level_1": "[FIXTURE] Comprensión básica de contrato e invariantes de prueba.",
+          "level_2": "[FIXTURE] Evaluación de trade-offs sintéticos en entornos distribuidos.",
+          "level_3": "[FIXTURE] Verificación de trazabilidad completa entre fuentes y retos."
+        }
+      ],
+      "tradeoff_cards": [
+        {
+          "card_id": "TO-M01-01",
+          "title": "[FIXTURE] Tarjeta sintética de trade-offs",
+          "decision": "[FIXTURE] Selección simulada entre dos mecanismos para probar el esquema.",
+          "options": ["Opción A (fixture)", "Opción B (fixture)"],
+          "gains": ["Validación determinista del formato de tarjeta"],
+          "costs": ["No representa contenido técnico definitivo"],
+          "when_to_choose": "[FIXTURE] Usar únicamente en pruebas automatizadas de esquema."
+        }
+      ],
+      "challenges": [
+        {
+          "challenge_id": "CH-M01-PM1",
+          "type": "post-mortem",
+          "title": "[FIXTURE] Reto post-mortem sintético",
+          "scenario": "[FIXTURE] Escenario simulado para comprobar formato de reto post-mortem e incident_id único.",
+          "incident_id": "INC-FIXTURE-01",
+          "deliverables": [
+            "Línea temporal sintética",
+            "Análisis de causa raíz de prueba"
+          ]
+        },
+        {
+          "challenge_id": "CH-M01-ADR1",
+          "type": "adr",
+          "title": "[FIXTURE] Reto ADR sintético",
+          "scenario": "[FIXTURE] Escenario simulado para comprobar formato de reto ADR y consistencia de prefijos.",
+          "deliverables": [
+            "Documento ADR sintético con alternativas y consecuencias"
+          ]
+        }
+      ],
+      "incidents": ["INC-FIXTURE-01"],
+      "references": [
+        {
+          "id": "RFC-9562",
+          "title": "Universally Unique IDentifiers (UUIDs)",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "IETF RFC 9562 (Norma vigente)",
+          "url": "https://www.rfc-editor.org/rfc/rfc9562"
+        },
+        {
+          "id": "DRAFT-IDEMPOTENCY-KEY",
+          "title": "The Idempotency-Key HTTP Header Field",
+          "source_type": "ietf-draft",
+          "normative_status": "draft",
+          "citation": "IETF Internet-Draft (En evolución)",
+          "url": "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "syllabus-booster-distributed-systems",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "astro dev --host 0.0.0.0",
+    "build": "astro build",
+    "preview": "astro preview --host 0.0.0.0",
+    "validate:schemas": "node scripts/validate-project.mjs",
+    "lint:mdx": "node scripts/validate-project.mjs --mdx-only",
+    "validate:devcontainer": "node scripts/validate-devcontainer.mjs",
+    "test": "node --test scripts/tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^4.3.0",
+    "astro": "^5.16.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "yaml": "^2.9.1"
+  }
+}

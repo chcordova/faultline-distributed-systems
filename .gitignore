@@ -1,0 +1,42 @@
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm/
+.eslintcache
+
+# Astro & TypeScript
+dist/
+.astro/
+*.tsbuildinfo
+
+# Firebase
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+*-debug.log
+.firebaserc.local
+
+# Antigravity / Gemini local state (mantiene .agents/ versionado)
+.gemini/
+
+# VS Code local (permite compartir settings/extensions si se agregan)
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Entorno, WSL/Windows interop, SO y temporales
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+desktop.ini
+*:Zone.Identifier
+*.tmp
+*.bak
+coverage/

@@ -1,0 +1,63 @@
+---
+module_id: "M01"
+title: "[FIXTURE] Módulo sintético de prueba MDX"
+goal: "[FIXTURE] Validar el parseo de frontmatter YAML y las reglas canónicas de IDs sin inventar contenido definitivo de M01-M06."
+status: "fixture"
+scope_boundaries:
+  in_scope:
+    - "[FIXTURE] Verificación del pipeline de validación MDX"
+  out_of_scope:
+    - "[FIXTURE] Contenido final del cuaderno de referencia"
+axes:
+  - axis_id: "M01-A1"
+    title: "[FIXTURE] Eje sintético 1"
+    level_1: "[FIXTURE] Nivel 1 sintético para validación de esquema."
+    level_2: "[FIXTURE] Nivel 2 sintético para validación de esquema."
+    level_3: "[FIXTURE] Nivel 3 sintético para validación de esquema."
+tradeoff_cards:
+  - card_id: "TO-M01-01"
+    title: "[FIXTURE] Tarjeta de trade-offs sintética"
+    decision: "[FIXTURE] Decisión simulada para validar estructura."
+    options:
+      - "Alternativa A (fixture)"
+      - "Alternativa B (fixture)"
+    gains:
+      - "Cobertura de esquema en frontmatter MDX"
+    costs:
+      - "Placeholder temporal de prueba"
+    when_to_choose: "[FIXTURE] Solo durante pruebas del validador base."
+challenges:
+  - challenge_id: "CH-M01-PM1"
+    type: "post-mortem"
+    title: "[FIXTURE] Post-mortem sintético"
+    scenario: "[FIXTURE] Escenario mínimo para verificar que el validador distingue retos post-mortem."
+    incident_id: "INC-FIXTURE-01"
+    deliverables:
+      - "Reporte sintético de post-mortem"
+  - challenge_id: "CH-M01-ADR1"
+    type: "adr"
+    title: "[FIXTURE] ADR sintético"
+    scenario: "[FIXTURE] Escenario mínimo para verificar que el validador distingue retos ADR."
+    deliverables:
+      - "Registro sintético de decisión arquitectónica"
+incidents:
+  - "INC-FIXTURE-01"
+references:
+  - id: "RFC-9700"
+    title: "Best Current Practice for OAuth 2.0 Security"
+    source_type: "rfc"
+    normative_status: "standard"
+    citation: "IETF RFC 9700 / BCP 240 (Norma vigente)"
+    url: "https://www.rfc-editor.org/rfc/rfc9700"
+  - id: "DRAFT-OAUTH-2-1"
+    title: "The OAuth 2.1 Authorization Framework"
+    source_type: "ietf-draft"
+    normative_status: "draft"
+    citation: "IETF Internet-Draft (En evolución)"
+    url: "https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/"
+---
+
+# [FIXTURE] Archivo MDX de verificación
+
+Este archivo es únicamente un *fixture* sintético para probar `scripts/validate-project.mjs --mdx-only`.
+No contiene material definitivo de los módulos `M01`–`M06`.

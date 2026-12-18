@@ -1,0 +1,72 @@
+{
+  "name": "Syllabus Booster — Arquitectura de Sistemas Distribuidos",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "..",
+    "args": {
+      "NODE_VERSION": "24"
+    }
+  },
+  "remoteUser": "node",
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
+  "mounts": [
+    "source=syllabus-booster-node-modules,target=/workspace/node_modules,type=volume",
+    "source=syllabus-booster-gemini-config,target=/home/node/.gemini,type=volume"
+  ],
+  "forwardPorts": [4321, 4000, 5000, 5001, 8080, 9099],
+  "portsAttributes": {
+    "4321": {
+      "label": "Astro Dev Server",
+      "onAutoForward": "notify"
+    },
+    "4000": {
+      "label": "Firebase Emulator UI",
+      "onAutoForward": "notify"
+    },
+    "5000": {
+      "label": "Firebase Hosting Emulator",
+      "onAutoForward": "silent"
+    },
+    "5001": {
+      "label": "Firebase Functions Emulator",
+      "onAutoForward": "silent"
+    },
+    "8080": {
+      "label": "Firestore Emulator",
+      "onAutoForward": "silent"
+    },
+    "9099": {
+      "label": "Firebase Auth Emulator",
+      "onAutoForward": "silent"
+    }
+  },
+  "postCreateCommand": "sudo chown -R node:node /workspace/node_modules /home/node/.gemini && npm ci && npm run validate:schemas && npm run validate:devcontainer",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "google.google-antigravity",
+        "astro-build.astro-vscode",
+        "unifiedjs.vscode-mdx",
+        "bradlc.vscode-tailwindcss",
+        "redhat.vscode-yaml",
+        "esbenp.prettier-vscode",
+        "dbaeumer.vscode-eslint",
+        "EditorConfig.EditorConfig"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "files.eol": "\n",
+        "json.schemas": [
+          {
+            "fileMatch": [
+              "data/*.json",
+              "scripts/fixtures/*.fixture.json"
+            ],
+            "url": "./schemas/syllabus-booster.schema.json"
+          }
+        ]
+      }
+    }
+  }
+}

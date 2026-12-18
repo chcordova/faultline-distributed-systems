@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://syllabus-booster.local/schemas/syllabus-booster.schema.json",
+  "title": "Syllabus Booster Catalog",
+  "description": "Esquema maestro del catálogo consolidado de módulos M01-M06 para Syllabus Booster: Arquitectura de Sistemas Distribuidos.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project",
+    "schema_version",
+    "reference_notebook",
+    "governance",
+    "modules"
+  ],
+  "properties": {
+    "project": {
+      "type": "string",
+      "minLength": 5
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "reference_notebook": {
+      "type": "string",
+      "minLength": 5
+    },
+    "governance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "primary_sources_only",
+        "distinguish_standards_vs_drafts",
+        "unique_incident_per_module",
+        "non_overlapping_module_boundaries"
+      ],
+      "properties": {
+        "primary_sources_only": {
+          "type": "boolean",
+          "const": true
+        },
+        "distinguish_standards_vs_drafts": {
+          "type": "boolean",
+          "const": true
+        },
+        "unique_incident_per_module": {
+          "type": "boolean",
+          "const": true
+        },
+        "non_overlapping_module_boundaries": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "$ref": "./module-frontmatter.schema.json"
+      }
+    }
+  }
+}
