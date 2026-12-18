@@ -137,7 +137,37 @@ export async function signInDemoEmulator(): Promise<User> {
   }
 }
 
+export function clearAuthenticatedLocalCaches(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    // Limpia claves legacy v1 sin aislamiento de usuario
+    window.localStorage.removeItem('sb:progress:v1');
+    window.localStorage.removeItem('sb:submissions:v1');
+    window.localStorage.removeItem('sb:checklist:v1');
+
+    // Limpia cualquier caché v2 asociada a un uid autenticado (preserva solo :guest)
+    const prefixes = ['sb:progress:v2:', 'sb:submissions:v2:', 'sb:checklist:v2:'];
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (!key) continue;
+      if (
+        prefixes.some((p) => key.startsWith(p)) &&
+        !key.endsWith(':guest')
+      ) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export async function signOutUser(): Promise<void> {
+  clearAuthenticatedLocalCaches();
   const services = getFirebaseServices();
   if (!services) return;
   await signOut(services.auth);

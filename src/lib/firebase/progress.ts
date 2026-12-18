@@ -38,11 +38,31 @@ export interface ChallengeSubmission {
   updated_at: string;
 }
 
-const LOCAL_PROGRESS_KEY = 'sb:progress:v1';
-const LOCAL_SUBMISSIONS_KEY = 'sb:submissions:v1';
+const PROGRESS_KEY_PREFIX = 'sb:progress:v2:';
+const SUBMISSIONS_KEY_PREFIX = 'sb:submissions:v2:';
+
+function progressStorageKey(uid?: string | null): string {
+  return `${PROGRESS_KEY_PREFIX}${uid || 'guest'}`;
+}
+
+function submissionsStorageKey(uid?: string | null): string {
+  return `${SUBMISSIONS_KEY_PREFIX}${uid || 'guest'}`;
+}
+
+function purgeLegacyUnscopedKeys(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem('sb:progress:v1');
+    window.localStorage.removeItem('sb:submissions:v1');
+    window.localStorage.removeItem('sb:checklist:v1');
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function readLocalMap<T>(key: string): Record<string, T> {
   if (typeof window === 'undefined') return {};
+  purgeLegacyUnscopedKeys();
   try {
     const raw = window.localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as Record<string, T>) : {};
@@ -63,9 +83,10 @@ function writeLocalMap<T>(key: string, map: Record<string, T>): void {
 export async function loadAllProgress(): Promise<
   Record<string, AxisLevelProgress>
 > {
-  const local = readLocalMap<AxisLevelProgress>(LOCAL_PROGRESS_KEY);
   const services = getFirebaseServices();
-  const uid = services?.auth.currentUser?.uid;
+  const uid = services?.auth.currentUser?.uid ?? null;
+  const storageKey = progressStorageKey(uid);
+  const local = readLocalMap<AxisLevelProgress>(storageKey);
 
   if (!services || !uid) {
     return local;
@@ -73,18 +94,18 @@ export async function loadAllProgress(): Promise<
 
   try {
     const snap = await getDocs(collection(services.db, 'users', uid, 'progress'));
-    const merged: Record<string, AxisLevelProgress> = { ...local };
+    const cloud: Record<string, AxisLevelProgress> = {};
     snap.forEach((docSnap) => {
       const data = docSnap.data() as AxisLevelProgress;
-      merged[docSnap.id] = {
+      cloud[docSnap.id] = {
         level_1: Boolean(data.level_1),
         level_2: Boolean(data.level_2),
         level_3: Boolean(data.level_3),
         updated_at: data.updated_at,
       };
     });
-    writeLocalMap(LOCAL_PROGRESS_KEY, merged);
-    return merged;
+    writeLocalMap(storageKey, cloud);
+    return cloud;
   } catch {
     return local;
   }
@@ -93,9 +114,10 @@ export async function loadAllProgress(): Promise<
 export async function loadModuleProgress(
   moduleId: string
 ): Promise<Record<string, AxisLevelProgress>> {
-  const local = readLocalMap<AxisLevelProgress>(LOCAL_PROGRESS_KEY);
   const services = getFirebaseServices();
-  const uid = services?.auth.currentUser?.uid;
+  const uid = services?.auth.currentUser?.uid ?? null;
+  const storageKey = progressStorageKey(uid);
+  const local = readLocalMap<AxisLevelProgress>(storageKey);
 
   if (!services || !uid) {
     return local;
@@ -107,18 +129,23 @@ export async function loadModuleProgress(
       where('module_id', '==', moduleId)
     );
     const snap = await getDocs(q);
-    const merged: Record<string, AxisLevelProgress> = { ...local };
+    const next: Record<string, AxisLevelProgress> = { ...local };
+    for (const key of Object.keys(next)) {
+      if (key.startsWith(`${moduleId}-`)) {
+        delete next[key];
+      }
+    }
     snap.forEach((docSnap) => {
       const data = docSnap.data() as AxisLevelProgress;
-      merged[docSnap.id] = {
+      next[docSnap.id] = {
         level_1: Boolean(data.level_1),
         level_2: Boolean(data.level_2),
         level_3: Boolean(data.level_3),
         updated_at: data.updated_at,
       };
     });
-    writeLocalMap(LOCAL_PROGRESS_KEY, merged);
-    return merged;
+    writeLocalMap(storageKey, next);
+    return next;
   } catch {
     return local;
   }
@@ -139,17 +166,19 @@ export async function saveAxisProgress(
     updated_at: new Date().toISOString(),
   };
 
-  const local = readLocalMap<AxisLevelProgress>(LOCAL_PROGRESS_KEY);
+  const services = getFirebaseServices();
+  const uid = services?.auth.currentUser?.uid ?? null;
+  const storageKey = progressStorageKey(uid);
+
+  const local = readLocalMap<AxisLevelProgress>(storageKey);
   local[axisId] = {
     level_1: payload.level_1,
     level_2: payload.level_2,
     level_3: payload.level_3,
     updated_at: payload.updated_at,
   };
-  writeLocalMap(LOCAL_PROGRESS_KEY, local);
+  writeLocalMap(storageKey, local);
 
-  const services = getFirebaseServices();
-  const uid = services?.auth.currentUser?.uid;
   if (!services || !uid) {
     return { syncedToCloud: false };
   }
@@ -163,9 +192,10 @@ export async function saveAxisProgress(
 export async function loadChallengeSubmission(
   challengeId: string
 ): Promise<ChallengeSubmission | null> {
-  const local = readLocalMap<ChallengeSubmission>(LOCAL_SUBMISSIONS_KEY);
   const services = getFirebaseServices();
-  const uid = services?.auth.currentUser?.uid;
+  const uid = services?.auth.currentUser?.uid ?? null;
+  const storageKey = submissionsStorageKey(uid);
+  const local = readLocalMap<ChallengeSubmission>(storageKey);
 
   if (!services || !uid) {
     return local[challengeId] ?? null;
@@ -178,10 +208,12 @@ export async function loadChallengeSubmission(
     if (snap.exists()) {
       const data = snap.data() as ChallengeSubmission;
       local[challengeId] = data;
-      writeLocalMap(LOCAL_SUBMISSIONS_KEY, local);
+      writeLocalMap(storageKey, local);
       return data;
     }
-    return local[challengeId] ?? null;
+    delete local[challengeId];
+    writeLocalMap(storageKey, local);
+    return null;
   } catch {
     return local[challengeId] ?? null;
   }
@@ -202,12 +234,14 @@ export async function saveChallengeSubmission(
     ...(evaluation ? { evaluation } : {}),
   };
 
-  const local = readLocalMap<ChallengeSubmission>(LOCAL_SUBMISSIONS_KEY);
-  local[challengeId] = submission;
-  writeLocalMap(LOCAL_SUBMISSIONS_KEY, local);
-
   const services = getFirebaseServices();
-  const uid = services?.auth.currentUser?.uid;
+  const uid = services?.auth.currentUser?.uid ?? null;
+  const storageKey = submissionsStorageKey(uid);
+
+  const local = readLocalMap<ChallengeSubmission>(storageKey);
+  local[challengeId] = submission;
+  writeLocalMap(storageKey, local);
+
   if (!services || !uid) {
     return { syncedToCloud: false, submission };
   }

@@ -304,10 +304,10 @@ const totalEngBlogs = sourceCounts['engineering-blog'] ?? 0;
       const barEl = card.querySelector<HTMLElement>('[data-module-bar]');
       if (pillEl) {
         pillEl.textContent = pct === 100 ? 'Completado ✓' : `${pct}%`;
-        if (pct === 100) {
-          pillEl.className =
-            'font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400';
-        }
+        pillEl.className =
+          pct === 100
+            ? 'font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400'
+            : 'font-mono text-xs text-slate-400';
       }
       if (barEl) barEl.style.width = `${pct}%`;
     }

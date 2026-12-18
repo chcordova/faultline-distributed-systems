@@ -223,11 +223,16 @@ const { moduleId, challenges } = Astro.props;
     type ChallengeEvaluation,
   } from '../lib/firebase/progress';
 
-  const CHECKLIST_STORAGE_KEY = 'sb:checklist:v1';
+  const CHECKLIST_KEY_PREFIX = 'sb:checklist:v2:';
+
+  function currentChecklistKey(): string {
+    const uid = getFirebaseServices()?.auth.currentUser?.uid;
+    return `${CHECKLIST_KEY_PREFIX}${uid || 'guest'}`;
+  }
 
   function readChecklist(): Record<string, boolean> {
     try {
-      const raw = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+      const raw = localStorage.getItem(currentChecklistKey());
       return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
     } catch {
       return {};
@@ -236,7 +241,7 @@ const { moduleId, challenges } = Astro.props;
 
   function writeChecklist(map: Record<string, boolean>): void {
     try {
-      localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(map));
+      localStorage.setItem(currentChecklistKey(), JSON.stringify(map));
     } catch {}
   }
 
@@ -287,20 +292,26 @@ const { moduleId, challenges } = Astro.props;
       });
     }
 
-    // Hydrate persisted deliverable checklists
-    const savedChecks = readChecklist();
+    // Hydrate persisted deliverable checklists (scoped by uid vs guest)
     const deliverableInputs = Array.from(
       wb.querySelectorAll<HTMLInputElement>('input[data-deliverable-check]')
     );
+    const hydrateChecklists = () => {
+      const savedChecks = readChecklist();
+      for (const cb of deliverableInputs) {
+        const key = cb.dataset.deliverableCheck || '';
+        cb.checked = Boolean(savedChecks[key]);
+      }
+    };
     for (const cb of deliverableInputs) {
       const key = cb.dataset.deliverableCheck || '';
-      cb.checked = Boolean(savedChecks[key]);
       cb.addEventListener('change', () => {
         const current = readChecklist();
         current[key] = cb.checked;
         writeChecklist(current);
       });
     }
+    hydrateChecklists();
 
     const renderEvaluation = (
       container: HTMLElement,
@@ -406,14 +417,23 @@ const { moduleId, challenges } = Astro.props;
           '[data-challenge-input]'
         );
         const countEl = card.querySelector<HTMLElement>('[data-char-count]');
+        const statusEl = card.querySelector<HTMLElement>('[data-status-msg]');
         const out = card.querySelector<HTMLElement>('[data-eval-output]');
         const saved = await loadChallengeSubmission(challengeId);
-        if (saved && input) {
-          input.value = saved.response_text || '';
+        if (input) {
+          input.value = saved?.response_text || '';
           if (countEl) countEl.textContent = `${input.value.length} caracteres`;
         }
-        if (saved?.evaluation && out) {
-          renderEvaluation(out, saved.evaluation);
+        if (statusEl) {
+          statusEl.textContent = '';
+        }
+        if (out) {
+          if (saved?.evaluation) {
+            renderEvaluation(out, saved.evaluation);
+          } else {
+            out.innerHTML = '';
+            out.classList.add('hidden');
+          }
         }
       }
     };
@@ -505,6 +525,7 @@ const { moduleId, challenges } = Astro.props;
     window.addEventListener('sb:auth-changed', (ev) => {
       const detail = (ev as CustomEvent<{ isSignedIn?: boolean }>).detail;
       updateAuthBanner(Boolean(detail?.isSignedIn));
+      hydrateChecklists();
       hydrateCards();
     });
   }
