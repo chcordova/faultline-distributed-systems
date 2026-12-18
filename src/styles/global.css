@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-slate-950 text-slate-100 antialiased selection:bg-sky-500/30 selection:text-sky-100;
+  }
+}
+
+.mdx-prose h1 {
+  @apply text-2xl font-bold tracking-tight text-white mt-8 mb-4 hidden;
+}
+
+.mdx-prose h2 {
+  @apply text-xl font-semibold tracking-tight text-sky-300 mt-10 mb-3 pb-2 border-b border-slate-800;
+}
+
+.mdx-prose h3 {
+  @apply text-base font-semibold text-slate-100 mt-6 mb-2;
+}
+
+.mdx-prose p {
+  @apply text-slate-300 leading-relaxed mb-4;
+}
+
+.mdx-prose ul {
+  @apply list-disc pl-6 space-y-2 text-slate-300 mb-5;
+}
+
+.mdx-prose ol {
+  @apply list-decimal pl-6 space-y-2 text-slate-300 mb-5;
+}
+
+.mdx-prose li strong {
+  @apply text-slate-100 font-semibold;
+}
+
+.mdx-prose code {
+  @apply px-1.5 py-0.5 rounded bg-slate-800/90 text-sky-300 text-[0.875em] font-mono border border-slate-700/60;
+}
+
+.mdx-prose a {
+  @apply text-sky-400 hover:text-sky-300 underline underline-offset-2;
+}

@@ -42,3 +42,9 @@ jobs:
 
       - name: Run validator test suite
         run: npm test
+
+      - name: Typecheck Astro + TypeScript
+        run: npm run typecheck
+
+      - name: Build static Astro webapp
+        run: npm run build

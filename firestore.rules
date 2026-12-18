@@ -1,0 +1,84 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidModuleId(val) {
+      return val is string && val.matches('^M0[1-6]$');
+    }
+
+    function isValidProgress(data) {
+      return data.keys().hasAll([
+          'module_id',
+          'axis_id',
+          'catalog_version',
+          'level_1',
+          'level_2',
+          'level_3',
+          'updated_at'
+        ])
+        && isValidModuleId(data.module_id)
+        && data.axis_id is string
+        && data.axis_id.matches('^M0[1-6]-A[1-9][0-9]*$')
+        && data.catalog_version is string
+        && data.level_1 is bool
+        && data.level_2 is bool
+        && data.level_3 is bool
+        && data.updated_at is string;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'module_id',
+          'challenge_id',
+          'catalog_version',
+          'response_text',
+          'updated_at'
+        ])
+        && isValidModuleId(data.module_id)
+        && data.challenge_id is string
+        && data.challenge_id.matches('^CH-M0[1-6]-(PM|ADR)[1-9][0-9]*$')
+        && data.catalog_version is string
+        && data.response_text is string
+        && data.response_text.size() >= 1
+        && data.response_text.size() <= 20000
+        && data.updated_at is string;
+    }
+
+    // Snapshots publicados del catálogo (solo lectura en cliente; escritura exclusiva Admin SDK)
+    match /catalog_versions/{version} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /syllabus_modules/{moduleId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Estado privado por usuario (mínimo privilegio por UID)
+    match /users/{uid}/progress/{axisId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidProgress(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    match /users/{uid}/submissions/{challengeId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidSubmission(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    // Denegar por defecto cualquier otra ruta
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

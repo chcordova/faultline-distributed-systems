@@ -1,0 +1,114 @@
+---
+import { getCollection, render } from 'astro:content';
+import AxisMatrix from '../../components/AxisMatrix.astro';
+import ChallengeWorkbench from '../../components/ChallengeWorkbench.astro';
+import ReferencesList from '../../components/ReferencesList.astro';
+import TradeoffCards from '../../components/TradeoffCards.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const modules = await getCollection('modules');
+  return modules.map((entry) => ({
+    params: { id: entry.data.module_id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { data } = entry;
+const { Content } = await render(entry);
+---
+
+<BaseLayout
+  title={`${data.module_id} — ${data.title}`}
+  description={data.goal}
+  activeModule={data.module_id}
+>
+  <div class="space-y-12">
+    <header class="space-y-5 pb-8 border-b border-slate-800/80">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <a href="/" class="text-slate-400 hover:text-sky-300 transition-colors">
+          ← Todos los módulos
+        </a>
+        <span class="text-slate-700">/</span>
+        <span class="font-mono text-sky-300 font-semibold">{data.module_id}</span>
+        <span class="text-slate-700">·</span>
+        <span class="font-mono uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+          {data.status}
+        </span>
+      </div>
+
+      <div class="space-y-2 max-w-4xl">
+        <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+          {data.module_id} — {data.title}
+        </h1>
+        <p class="text-slate-300 text-base leading-relaxed">{data.goal}</p>
+      </div>
+
+      <div class="grid gap-4 md:grid-cols-2 pt-2">
+        <div class="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-2">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+            En alcance (in_scope)
+          </h2>
+          <ul class="space-y-1.5 text-xs text-slate-200">
+            {data.scope_boundaries.in_scope.map((item) => (
+              <li class="flex items-start gap-2">
+                <span class="text-emerald-400 mt-0.5">●</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div class="rounded-xl border border-slate-700/80 bg-slate-900/50 p-4 space-y-2">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Fuera de alcance (out_of_scope)
+          </h2>
+          <ul class="space-y-1.5 text-xs text-slate-300">
+            {data.scope_boundaries.out_of_scope.map((item) => (
+              <li class="flex items-start gap-2">
+                <span class="text-slate-500 mt-0.5">○</span>
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {data.incidents && data.incidents.length > 0 && (
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <span class="text-xs text-slate-400 font-medium">
+            Incidentes exclusivos asignados:
+          </span>
+          {data.incidents.map((inc) => (
+            <span class="font-mono text-[11px] px-2.5 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-400/30">
+              {inc}
+            </span>
+          ))}
+        </div>
+      )}
+    </header>
+
+    <AxisMatrix moduleId={data.module_id} axes={data.axes} />
+
+    <TradeoffCards cards={data.tradeoff_cards} />
+
+    <ChallengeWorkbench moduleId={data.module_id} challenges={data.challenges} />
+
+    <ReferencesList references={data.references} />
+
+    <section aria-labelledby="editorial-guide-heading" class="pt-6 border-t border-slate-800/80">
+      <div class="mb-4">
+        <h2 id="editorial-guide-heading" class="text-xl font-semibold text-white">
+          Guía editorial completa del módulo (MDX)
+        </h2>
+        <p class="text-sm text-slate-400">
+          Casos de ingeniería en producción, post-mortems verificados y anti-patrones de nivel Senior.
+        </p>
+      </div>
+      <div class="mdx-prose rounded-2xl border border-slate-800 bg-slate-900/40 p-6 sm:p-8">
+        <Content />
+      </div>
+    </section>
+  </div>
+</BaseLayout>

@@ -1,0 +1,168 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+  activeModule?: string;
+}
+
+const {
+  title,
+  description = 'Syllabus Booster: Arquitectura de Sistemas Distribuidos (M01–M06) — Fuentes primarias, niveles 1–3, trade-offs y retos PM/ADR.',
+  activeModule,
+} = Astro.props;
+
+const navModules = ['M01', 'M02', 'M03', 'M04', 'M05', 'M06'];
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <title>{title} | Syllabus Booster</title>
+  </head>
+  <body class="min-h-screen flex flex-col">
+    <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <a href="/" class="flex items-center gap-2.5 group shrink-0">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 border border-sky-400/40 text-sky-300 font-mono text-xs font-bold">
+            SB
+          </span>
+          <div class="leading-tight">
+            <span class="block text-sm font-semibold text-white group-hover:text-sky-300 transition-colors">
+              Syllabus Booster
+            </span>
+            <span class="block text-[11px] text-slate-400">
+              Arquitectura de Sistemas Distribuidos
+            </span>
+          </div>
+        </a>
+
+        <nav aria-label="Módulos" class="hidden md:flex items-center gap-1">
+          <a
+            href="/"
+            class:list={[
+              'px-3 py-1.5 rounded-md text-xs font-medium transition-colors',
+              !activeModule
+                ? 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
+                : 'text-slate-300 hover:bg-slate-800/80 hover:text-white',
+            ]}
+          >
+            Inicio
+          </a>
+          {
+            navModules.map((modId) => (
+              <a
+                href={`/modules/${modId}`}
+                class:list={[
+                  'px-2.5 py-1.5 rounded-md text-xs font-mono font-medium transition-colors',
+                  activeModule === modId
+                    ? 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
+                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-white',
+                ]}
+              >
+                {modId}
+              </a>
+            ))
+          }
+        </nav>
+
+        <div class="flex items-center gap-2" id="auth-bar">
+          <span
+            id="firebase-mode-pill"
+            class="hidden sm:inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium border border-slate-700 bg-slate-900 text-slate-400"
+          >
+            Modo local
+          </span>
+          <button
+            id="auth-action-btn"
+            type="button"
+            class="px-3 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors cursor-pointer"
+          >
+            Conectar sesión
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <slot />
+    </main>
+
+    <footer class="border-t border-slate-800/80 bg-slate-950/80 mt-16">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+        <p>
+          Syllabus Booster: Arquitectura de Sistemas Distribuidos · Catálogo v1.0.0 · Gobernanza Hito 1–4
+        </p>
+        <p class="font-mono text-slate-500">
+          Astro 5 + MDX + Firebase (Auth · Firestore · Functions v2 · Hosting)
+        </p>
+      </div>
+    </footer>
+
+    <script>
+      import {
+        getFirebaseServices,
+        onAuthChange,
+        signInWithGoogle,
+        signOutUser,
+      } from '../lib/firebase/client';
+
+      const pill = document.getElementById('firebase-mode-pill');
+      const btn = document.getElementById('auth-action-btn');
+
+      const services = getFirebaseServices();
+      if (!services) {
+        if (pill) {
+          pill.textContent = 'Modo offline (localStorage)';
+        }
+        if (btn) {
+          btn.textContent = 'Sin Firebase';
+          btn.setAttribute('disabled', 'true');
+          btn.classList.add('opacity-60', 'cursor-not-allowed');
+        }
+      } else {
+        if (pill && services.isEmulator) {
+          pill.textContent = 'Firebase Emulator';
+          pill.classList.remove('text-slate-400', 'border-slate-700');
+          pill.classList.add('text-amber-300', 'border-amber-500/40', 'bg-amber-500/10');
+        } else if (pill) {
+          pill.textContent = 'Firebase Cloud';
+          pill.classList.remove('text-slate-400', 'border-slate-700');
+          pill.classList.add('text-emerald-300', 'border-emerald-500/40', 'bg-emerald-500/10');
+        }
+
+        let currentUser: unknown = null;
+
+        onAuthChange((user) => {
+          currentUser = user;
+          if (!btn) return;
+          if (user) {
+            btn.textContent = `Salir (${user.email?.split('@')[0] || 'usuario'})`;
+          } else {
+            btn.textContent = services.isEmulator
+              ? 'Entrar (Demo Emulator)'
+              : 'Iniciar sesión';
+          }
+          window.dispatchEvent(new CustomEvent('sb:auth-changed', { detail: { uid: user?.uid ?? null } }));
+        });
+
+        btn?.addEventListener('click', async () => {
+          try {
+            if (currentUser) {
+              await signOutUser();
+            } else {
+              await signInWithGoogle();
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : 'Error de autenticación';
+            alert(msg);
+          }
+        });
+      }
+    </script>
+  </body>
+</html>

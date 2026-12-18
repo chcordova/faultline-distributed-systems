@@ -58,11 +58,11 @@ export function validateDevContainer(rootDir = ROOT_DIR) {
       }
     }
 
-    if (/(temurin-21-jre|openjdk-\d+-jre|default-jre-headless)/.test(dockerfile)) {
-      report.pass('.devcontainer/Dockerfile instala JRE para emuladores de Firebase');
+    if (/(temurin-25-jre|temurin-25-jdk|openjdk-25-jre|openjdk-25-jdk)/.test(dockerfile)) {
+      report.pass('.devcontainer/Dockerfile instala Java 25+ para emuladores de Firebase (firebase-tools >=16)');
     } else {
       report.error(
-        '.devcontainer/Dockerfile debe instalar Java JRE (p. ej. temurin-21-jre) para emuladores de Firebase'
+        '.devcontainer/Dockerfile debe instalar Java 25+ (p. ej. temurin-25-jre) requerido por firebase-tools >=16'
       );
     }
 

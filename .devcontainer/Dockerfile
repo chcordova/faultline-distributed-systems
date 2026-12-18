@@ -28,7 +28,7 @@ RUN apt-get update \
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/adoptium-archive-keyring.gpg] https://packages.adoptium.net/artifactory/deb $(. /etc/os-release && echo \"$VERSION_CODENAME\") main" \
         > /etc/apt/sources.list.d/adoptium.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends gh temurin-21-jre \
+    && apt-get install -y --no-install-recommends gh temurin-25-jre \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && npm install -g firebase-tools \

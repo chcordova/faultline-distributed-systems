@@ -10,23 +10,31 @@
     "dev": "astro dev --host 0.0.0.0",
     "build": "astro build",
     "preview": "astro preview --host 0.0.0.0",
+    "typecheck": "astro sync && tsc --noEmit",
     "build:catalog": "node scripts/build-catalog.mjs",
+    "sync:firestore": "node scripts/sync-firestore-catalog.mjs",
+    "emulators": "firebase emulators:start",
     "validate:schemas": "node scripts/validate-project.mjs",
     "lint:mdx": "node scripts/validate-project.mjs --mdx-only",
     "validate:devcontainer": "node scripts/validate-devcontainer.mjs",
     "audit:ai": "node --env-file-if-exists=.env scripts/audit-content-ai.mjs --live",
     "audit:ai:mock": "node scripts/audit-content-ai.mjs --mock",
     "audit:ai:fixtures": "node scripts/audit-content-ai.mjs --mock --fixtures",
-    "test": "node --test scripts/tests/*.test.mjs"
+    "test": "node --test scripts/tests/*.test.mjs",
+    "test:firebase": "firebase emulators:exec --project demo-syllabus-booster --only auth,firestore \"node --test scripts/tests/firestore-emulator.test.mjs\""
   },
   "dependencies": {
     "@astrojs/mdx": "^4.3.0",
+    "@tailwindcss/vite": "^4.3.5",
     "astro": "^5.16.0",
+    "firebase": "^13.5.1",
+    "tailwindcss": "^4.3.5",
     "zod": "^3.25.0"
   },
   "devDependencies": {
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
+    "typescript": "^5.9.3",
     "yaml": "^2.9.1"
   }
 }

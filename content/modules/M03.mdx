@@ -202,7 +202,7 @@ Este módulo aborda el diseño cuantitativo y seguro de cachés desde la memoria
 
 ### `M03-A2` — Políticas de admisión, desalojo y escalabilidad en memoria
 - **Nivel 1:** Comprende TTL, LRU vs. LFU y el impacto de *one-hit wonders* (72%–78% en las 6,594 trazas de S3-FIFO) y escaneos secuenciales sobre la tasa de aciertos.
-- **Nivel 2:** Adopta algoritmos modernos (**ARC** con <1% sobrecarga espacial, **W-TinyLFU** con *sketches* y envejecimiento, **S3-FIFO** con tres colas FIFO y contadores atómicos de 2 bits), evitando contención de *locks* de LRU multinúcleo y desgaste SSD (CacheLib / `extstore`).
+- **Nivel 2:** Adopta algoritmos modernos (**ARC** con menos de 1% de sobrecarga espacial, **W-TinyLFU** con *sketches* y envejecimiento, **S3-FIFO** con tres colas FIFO y contadores atómicos de 2 bits), evitando contención de *locks* de LRU multinúcleo y desgaste SSD (CacheLib / `extstore`).
 - **Nivel 3:** Contrasta RAM pura (sub-microsegundo) frente a híbrido RAM+NVMe SSD (100–500 µs, recortando >60% el tamaño de clústeres tipo EVCache) validando siempre bajo distribuciones *heavy-tailed*.
 
 ### `M03-A3` — Patologías de caché y prevención de fallos metaestables

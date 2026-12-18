@@ -1,0 +1,96 @@
+---
+interface TradeoffCard {
+  card_id: string;
+  title: string;
+  decision: string;
+  options: string[];
+  gains: string[];
+  costs: string[];
+  when_to_choose: string;
+}
+
+interface Props {
+  cards: TradeoffCard[];
+}
+
+const { cards } = Astro.props;
+---
+
+<section aria-labelledby="tradeoffs-heading" class="space-y-4">
+  <div>
+    <h2 id="tradeoffs-heading" class="text-xl font-semibold text-white">
+      Tarjetas de Trade-offs
+    </h2>
+    <p class="text-sm text-slate-400">
+      Decisiones arquitectónicas clave con ganancias, costos operativos y criterio de selección.
+    </p>
+  </div>
+
+  <div class="grid gap-4 lg:grid-cols-3">
+    {
+      cards.map((card) => (
+        <article class="rounded-xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col justify-between gap-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs px-2 py-0.5 rounded bg-violet-500/15 text-violet-300 border border-violet-400/30">
+                {card.card_id}
+              </span>
+            </div>
+
+            <h3 class="text-base font-semibold text-white leading-snug">
+              {card.title}
+            </h3>
+            <p class="text-xs text-slate-300 leading-relaxed">{card.decision}</p>
+
+            <div>
+              <h4 class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-1.5">
+                Opciones
+              </h4>
+              <ul class="space-y-1 text-xs text-slate-200">
+                {card.options.map((opt) => (
+                  <li class="flex items-start gap-1.5">
+                    <span class="text-sky-400 mt-0.5">•</span>
+                    <span>{opt}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div class="grid gap-2.5 pt-1">
+              <div class="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-2.5">
+                <h4 class="text-[11px] font-semibold text-emerald-300 mb-1">
+                  Ganancias
+                </h4>
+                <ul class="space-y-1 text-xs text-emerald-100/90">
+                  {card.gains.map((g) => (
+                    <li>+ {g}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div class="rounded-lg bg-rose-500/10 border border-rose-500/20 p-2.5">
+                <h4 class="text-[11px] font-semibold text-rose-300 mb-1">
+                  Costos y pérdidas
+                </h4>
+                <ul class="space-y-1 text-xs text-rose-100/90">
+                  {card.costs.map((c) => (
+                    <li>− {c}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-800">
+            <h4 class="text-[11px] uppercase tracking-wider font-semibold text-sky-300 mb-1">
+              Cuándo elegir
+            </h4>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              {card.when_to_choose}
+            </p>
+          </div>
+        </article>
+      ))
+    }
+  </div>
+</section>

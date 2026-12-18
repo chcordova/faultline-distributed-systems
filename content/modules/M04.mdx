@@ -224,10 +224,10 @@ Este módulo fundamenta la ingeniería de sistemas distribuidos sobre leyes cuan
 
 ## Casos de ingeniería en producción (métricas contextualizadas)
 
-- **Meta (Katran L4LB con eBPF/XDP y Maglev):** Sustituyó IPVS+ExaBGP por eBPF/XDP sin bloqueos y tabla Maglev que cabe en caché L1, consumiendo prácticamente cero CPU en reposo (a diferencia de DPDK) para co-ubicarse con aplicaciones, a cambio de exigir DSR, red L3, paquetes <= 3.5 KB y ajuste de MTU/MSS.
+- **Meta (Katran L4LB con eBPF/XDP y Maglev):** Sustituyó IPVS+ExaBGP por eBPF/XDP sin bloqueos y tabla Maglev que cabe en caché L1, consumiendo prácticamente cero CPU en reposo (a diferencia de DPDK) para co-ubicarse con aplicaciones, a cambio de exigir DSR, red L3, paquetes ≤ 3.5 KB y ajuste de MTU/MSS.
 - **Vimeo (Consistent Hashing with Bounded Loads en HAProxy):** Contuvo *hot spots* de videos virales manteniendo afinidad bajo autoescalado; según Google Research, redujo casi 8x el ancho de banda hacia la caché compartida, asumiendo duplicación controlada en nodos vecinos.
 - **LinkedIn y Confluent (Kafka a escala y migración a KRaft/KIP-500):** Escalando a >100 clústeres, >4,000 brokers, 7M particiones y >7 billones de mensajes diarios, ZooKeeper se volvió cuello de botella de metadatos; KRaft sustituyó ZooKeeper con quórum Raft interno hasta su eliminación en Kafka 4.0.
-- **Google Spanner vs. CockroachDB (TrueTime vs. HLC):** Spanner garantiza *Strict Serializability* pagando hardware GPS/atómico y *commit-wait* (incertidumbre habitualmente < 10 ms); CockroachDB corre en hardware *commodity* con HLC sobre NTP (`max_offset` 250–500 ms), evitando *commit-wait* universal pero sacrificando orden causal entre claves disjuntas (verificado por Jepsen 2016).
+- **Google Spanner vs. CockroachDB (TrueTime vs. HLC):** Spanner garantiza *Strict Serializability* pagando hardware GPS/atómico y *commit-wait* (incertidumbre habitualmente menor a 10 ms); CockroachDB corre en hardware *commodity* con HLC sobre NTP (`max_offset` 250–500 ms), evitando *commit-wait* universal pero sacrificando orden causal entre claves disjuntas (verificado por Jepsen 2016).
 
 ## Incidentes y post-mortems de referencia
 

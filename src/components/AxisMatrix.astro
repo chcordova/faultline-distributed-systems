@@ -1,0 +1,230 @@
+---
+interface AxisItem {
+  axis_id: string;
+  title: string;
+  level_1: string;
+  level_2: string;
+  level_3: string;
+}
+
+interface Props {
+  moduleId: string;
+  axes: AxisItem[];
+}
+
+const { moduleId, axes } = Astro.props;
+---
+
+<section
+  aria-labelledby="axes-heading"
+  class="space-y-4"
+  data-axis-matrix
+  data-module-id={moduleId}
+>
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h2 id="axes-heading" class="text-xl font-semibold text-white">
+        Matriz de dominio (Niveles 1–3)
+      </h2>
+      <p class="text-sm text-slate-400">
+        Alterna entre Niveles 1–3 por eje y marca tu avance (sincronizado con Firestore cuando inicias sesión).
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2 text-xs">
+      <span class="text-slate-400">Progreso del módulo:</span>
+      <span
+        id="module-progress-badge"
+        class="font-mono px-2.5 py-1 rounded-md bg-sky-500/15 text-sky-300 border border-sky-400/30"
+      >
+        0 / {axes.length * 3} niveles
+      </span>
+    </div>
+  </div>
+
+  <div class="grid gap-4">
+    {
+      axes.map((axis) => (
+        <article
+          class="rounded-xl border border-slate-800 bg-slate-900/70 p-5 space-y-4"
+          data-axis-card={axis.axis_id}
+        >
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/30">
+                {axis.axis_id}
+              </span>
+              <h3 class="text-base font-semibold text-white">{axis.title}</h3>
+            </div>
+
+            <div class="flex items-center gap-1.5" role="tablist" aria-label={`Niveles de ${axis.axis_id}`}>
+              {[1, 2, 3].map((lvl) => (
+                <button
+                  type="button"
+                  role="tab"
+                  data-level-tab={String(lvl)}
+                  aria-selected={lvl === 1 ? 'true' : 'false'}
+                  class:list={[
+                    'px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer',
+                    lvl === 1
+                      ? 'bg-sky-500/20 text-sky-200 border-sky-400/40'
+                      : 'bg-slate-950/70 text-slate-400 border-slate-800 hover:text-slate-200',
+                  ]}
+                >
+                  Nivel {lvl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="grid gap-3 md:grid-cols-3">
+            {[
+              { key: 'level_1', num: 1, label: 'Nivel 1 · Conceptual y Selección', text: axis.level_1 },
+              { key: 'level_2', num: 2, label: 'Nivel 2 · Implementación y Trampas', text: axis.level_2 },
+              { key: 'level_3', num: 3, label: 'Nivel 3 · Trade-offs bajo Fallo', text: axis.level_3 },
+            ].map((item) => (
+              <div
+                data-level-panel={String(item.num)}
+                class:list={[
+                  'rounded-lg border p-3.5 flex flex-col justify-between gap-3 transition-colors',
+                  item.num === 1
+                    ? 'border-sky-500/40 bg-slate-950/90'
+                    : 'border-slate-800 bg-slate-950/50',
+                ]}
+              >
+                <div class="space-y-1.5">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-sky-300">
+                    {item.label}
+                  </div>
+                  <p class="text-xs text-slate-300 leading-relaxed">{item.text}</p>
+                </div>
+
+                <label class="inline-flex items-center gap-2 text-xs text-slate-300 pt-2 border-t border-slate-800/80 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    data-axis-checkbox={axis.axis_id}
+                    data-level-key={item.key}
+                    class="rounded border-slate-600 bg-slate-900 text-sky-500 focus:ring-sky-500"
+                  />
+                  <span>Dominado</span>
+                </label>
+              </div>
+            ))}
+          </div>
+        </article>
+      ))
+    }
+  </div>
+</section>
+
+<script>
+  import {
+    loadModuleProgress,
+    saveAxisProgress,
+    type AxisLevelProgress,
+  } from '../lib/firebase/progress';
+
+  const matrixEl = document.querySelector<HTMLElement>('[data-axis-matrix]');
+  if (matrixEl) {
+    const moduleId = matrixEl.dataset.moduleId || '';
+    const progressBadge = document.getElementById('module-progress-badge');
+    const axisCards = Array.from(
+      matrixEl.querySelectorAll<HTMLElement>('[data-axis-card]')
+    );
+    const totalLevels = axisCards.length * 3;
+    let progressMap: Record<string, AxisLevelProgress> = {};
+
+    const updateBadge = () => {
+      let completed = 0;
+      for (const card of axisCards) {
+        const axisId = card.dataset.axisCard || '';
+        const p = progressMap[axisId];
+        if (!p) continue;
+        if (p.level_1) completed += 1;
+        if (p.level_2) completed += 1;
+        if (p.level_3) completed += 1;
+      }
+      if (progressBadge) {
+        progressBadge.textContent = `${completed} / ${totalLevels} niveles`;
+      }
+    };
+
+    const hydrateCheckboxes = async () => {
+      progressMap = await loadModuleProgress(moduleId);
+      for (const card of axisCards) {
+        const axisId = card.dataset.axisCard || '';
+        const p = progressMap[axisId] || {
+          level_1: false,
+          level_2: false,
+          level_3: false,
+        };
+        for (const key of ['level_1', 'level_2', 'level_3'] as const) {
+          const cb = card.querySelector<HTMLInputElement>(
+            `input[data-level-key="${key}"]`
+          );
+          if (cb) cb.checked = Boolean(p[key]);
+        }
+      }
+      updateBadge();
+    };
+
+    for (const card of axisCards) {
+      const axisId = card.dataset.axisCard || '';
+      const tabs = Array.from(
+        card.querySelectorAll<HTMLButtonElement>('[data-level-tab]')
+      );
+      const panels = Array.from(
+        card.querySelectorAll<HTMLElement>('[data-level-panel]')
+      );
+
+      for (const tab of tabs) {
+        tab.addEventListener('click', () => {
+          const targetLvl = tab.dataset.levelTab;
+          for (const t of tabs) {
+            const active = t.dataset.levelTab === targetLvl;
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+            t.className = active
+              ? 'px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer bg-sky-500/20 text-sky-200 border-sky-400/40'
+              : 'px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer bg-slate-950/70 text-slate-400 border-slate-800 hover:text-slate-200';
+          }
+          for (const p of panels) {
+            const active = p.dataset.levelPanel === targetLvl;
+            p.className = active
+              ? 'rounded-lg border p-3.5 flex flex-col justify-between gap-3 transition-colors border-sky-500/40 bg-slate-950/90'
+              : 'rounded-lg border p-3.5 flex flex-col justify-between gap-3 transition-colors border-slate-800 bg-slate-950/50';
+          }
+        });
+      }
+
+      const checkboxes = Array.from(
+        card.querySelectorAll<HTMLInputElement>('input[data-axis-checkbox]')
+      );
+      for (const cb of checkboxes) {
+        cb.addEventListener('change', async () => {
+          const current = progressMap[axisId] || {
+            level_1: false,
+            level_2: false,
+            level_3: false,
+          };
+          const key = cb.dataset.levelKey as 'level_1' | 'level_2' | 'level_3';
+          const next: AxisLevelProgress = {
+            ...current,
+            [key]: cb.checked,
+          };
+          progressMap[axisId] = next;
+          updateBadge();
+          try {
+            await saveAxisProgress(moduleId, axisId, next);
+          } catch (err) {
+            console.error('Error guardando progreso:', err);
+          }
+        });
+      }
+    }
+
+    hydrateCheckboxes();
+    window.addEventListener('sb:auth-changed', () => {
+      hydrateCheckboxes();
+    });
+  }
+</script>

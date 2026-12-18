@@ -1,0 +1,265 @@
+---
+interface ChallengeItem {
+  challenge_id: string;
+  type: 'post-mortem' | 'adr';
+  title: string;
+  scenario: string;
+  incident_id?: string;
+  deliverables: string[];
+}
+
+interface Props {
+  moduleId: string;
+  challenges: ChallengeItem[];
+}
+
+const { moduleId, challenges } = Astro.props;
+---
+
+<section
+  aria-labelledby="challenges-heading"
+  class="space-y-4"
+  data-challenge-workbench
+  data-module-id={moduleId}
+>
+  <div>
+    <h2 id="challenges-heading" class="text-xl font-semibold text-white">
+      Retos de validación (Post-Mortem y ADR)
+    </h2>
+    <p class="text-sm text-slate-400">
+      Redacta tu análisis o decisión arquitectónica, guárdalo en Firestore y solicita evaluación estructurada con Gemini (Functions v2).
+    </p>
+  </div>
+
+  <div class="grid gap-5 lg:grid-cols-2">
+    {
+      challenges.map((ch) => (
+        <article
+          class="rounded-xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col justify-between gap-4"
+          data-challenge-card={ch.challenge_id}
+        >
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/30">
+                  {ch.challenge_id}
+                </span>
+                <span
+                  class:list={[
+                    'text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border',
+                    ch.type === 'post-mortem'
+                      ? 'bg-rose-500/15 text-rose-300 border-rose-400/30'
+                      : 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30',
+                  ]}
+                >
+                  {ch.type === 'post-mortem' ? 'Post-Mortem' : 'ADR'}
+                </span>
+              </div>
+              {ch.incident_id && (
+                <span class="font-mono text-[11px] text-amber-300 bg-amber-500/10 border border-amber-400/30 px-2 py-0.5 rounded">
+                  {ch.incident_id}
+                </span>
+              )}
+            </div>
+
+            <h3 class="text-base font-semibold text-white">{ch.title}</h3>
+            <p class="text-xs text-slate-300 leading-relaxed">{ch.scenario}</p>
+
+            <div>
+              <h4 class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-1.5">
+                Entregables obligatorios
+              </h4>
+              <ul class="space-y-1.5 text-xs text-slate-200">
+                {ch.deliverables.map((d) => (
+                  <li class="flex items-start gap-2">
+                    <span class="text-emerald-400 mt-0.5">✓</span>
+                    <span>{d}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <div class="space-y-3 pt-3 border-t border-slate-800">
+            <label class="block">
+              <span class="text-xs font-medium text-slate-300 block mb-1.5">
+                Tu borrador / solución ({ch.challenge_id})
+              </span>
+              <textarea
+                rows="5"
+                data-challenge-input
+                placeholder="Estructura tu respuesta cubriendo todos los entregables, fuentes primarias aplicables y trade-offs..."
+                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
+              />
+            </label>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-save-btn
+                  class="px-3 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors cursor-pointer"
+                >
+                  Guardar borrador
+                </button>
+                <button
+                  type="button"
+                  data-eval-btn
+                  class="px-3 py-1.5 rounded-md text-xs font-medium bg-sky-600 hover:bg-sky-500 text-white transition-colors cursor-pointer"
+                >
+                  Evaluar con IA
+                </button>
+              </div>
+              <span data-status-msg class="text-[11px] text-slate-400" />
+            </div>
+
+            <div
+              data-eval-output
+              class="hidden rounded-lg border border-slate-700 bg-slate-950/90 p-3.5 text-xs space-y-2"
+            />
+          </div>
+        </article>
+      ))
+    }
+  </div>
+</section>
+
+<script>
+  import {
+    loadChallengeSubmission,
+    requestAiChallengeEvaluation,
+    saveChallengeSubmission,
+    type ChallengeEvaluation,
+  } from '../lib/firebase/progress';
+
+  const wb = document.querySelector<HTMLElement>('[data-challenge-workbench]');
+  if (wb) {
+    const moduleId = wb.dataset.moduleId || '';
+    const cards = Array.from(
+      wb.querySelectorAll<HTMLElement>('[data-challenge-card]')
+    );
+
+    const renderEvaluation = (
+      container: HTMLElement,
+      evaluation: ChallengeEvaluation
+    ) => {
+      container.classList.remove('hidden');
+      container.innerHTML = '';
+
+      const header = document.createElement('div');
+      header.className = 'flex items-center justify-between gap-2 pb-2 border-b border-slate-800';
+      const title = document.createElement('span');
+      title.className = 'font-semibold text-sky-300';
+      title.textContent = 'Evaluación IA';
+      const score = document.createElement('span');
+      score.className = 'font-mono font-bold text-emerald-300';
+      score.textContent = `${evaluation.score_0_100} / 100`;
+      header.append(title, score);
+      container.append(header);
+
+      const summary = document.createElement('p');
+      summary.className = 'text-slate-300 leading-relaxed';
+      summary.textContent = evaluation.summary;
+      container.append(summary);
+
+      const appendList = (label: string, items: string[], color: string) => {
+        if (!items?.length) return;
+        const h = document.createElement('div');
+        h.className = `font-semibold ${color} pt-1`;
+        h.textContent = label;
+        const ul = document.createElement('ul');
+        ul.className = 'list-disc pl-4 space-y-0.5 text-slate-300';
+        for (const item of items) {
+          const li = document.createElement('li');
+          li.textContent = item;
+          ul.append(li);
+        }
+        container.append(h, ul);
+      };
+
+      appendList('Fortalezas', evaluation.strengths, 'text-emerald-300');
+      appendList('Brechas detectadas', evaluation.gaps, 'text-amber-300');
+      appendList('Próximos pasos', evaluation.next_steps, 'text-sky-300');
+    };
+
+    const hydrateCards = async () => {
+      for (const card of cards) {
+        const challengeId = card.dataset.challengeCard || '';
+        const input = card.querySelector<HTMLTextAreaElement>('[data-challenge-input]');
+        const out = card.querySelector<HTMLElement>('[data-eval-output]');
+        const saved = await loadChallengeSubmission(challengeId);
+        if (saved && input) {
+          input.value = saved.response_text || '';
+        }
+        if (saved?.evaluation && out) {
+          renderEvaluation(out, saved.evaluation);
+        }
+      }
+    };
+
+    for (const card of cards) {
+      const challengeId = card.dataset.challengeCard || '';
+      const input = card.querySelector<HTMLTextAreaElement>('[data-challenge-input]');
+      const saveBtn = card.querySelector<HTMLButtonElement>('[data-save-btn]');
+      const evalBtn = card.querySelector<HTMLButtonElement>('[data-eval-btn]');
+      const statusEl = card.querySelector<HTMLElement>('[data-status-msg]');
+      const out = card.querySelector<HTMLElement>('[data-eval-output]');
+
+      saveBtn?.addEventListener('click', async () => {
+        const text = input?.value.trim() || '';
+        if (!text) {
+          if (statusEl) statusEl.textContent = 'Escribe una respuesta antes de guardar.';
+          return;
+        }
+        if (statusEl) statusEl.textContent = 'Guardando...';
+        try {
+          const res = await saveChallengeSubmission(moduleId, challengeId, text);
+          if (statusEl) {
+            statusEl.textContent = res.syncedToCloud
+              ? 'Guardado en Firestore'
+              : 'Guardado localmente';
+          }
+        } catch (err) {
+          if (statusEl) {
+            statusEl.textContent =
+              err instanceof Error ? err.message : 'Error al guardar';
+          }
+        }
+      });
+
+      evalBtn?.addEventListener('click', async () => {
+        const text = input?.value.trim() || '';
+        if (text.length < 30) {
+          if (statusEl) {
+            statusEl.textContent = 'Redacta al menos 30 caracteres para evaluar.';
+          }
+          return;
+        }
+        if (statusEl) statusEl.textContent = 'Evaluando con Gemini...';
+        evalBtn.setAttribute('disabled', 'true');
+        try {
+          const evaluation = await requestAiChallengeEvaluation({
+            moduleId,
+            challengeId,
+            responseText: text,
+          });
+          await saveChallengeSubmission(moduleId, challengeId, text, evaluation);
+          if (out) renderEvaluation(out, evaluation);
+          if (statusEl) statusEl.textContent = 'Evaluación completada';
+        } catch (err) {
+          if (statusEl) {
+            statusEl.textContent =
+              err instanceof Error ? err.message : 'Error en evaluación IA';
+          }
+        } finally {
+          evalBtn.removeAttribute('disabled');
+        }
+      });
+    }
+
+    hydrateCards();
+    window.addEventListener('sb:auth-changed', () => {
+      hydrateCards();
+    });
+  }
+</script>
