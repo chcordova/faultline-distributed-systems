@@ -13,7 +13,7 @@
     "typecheck": "astro sync && tsc --noEmit",
     "build:catalog": "node scripts/build-catalog.mjs",
     "sync:firestore": "node scripts/sync-firestore-catalog.mjs",
-    "emulators": "firebase emulators:start",
+    "emulators": "firebase emulators:start --project demo-syllabus-booster",
     "validate:schemas": "node scripts/validate-project.mjs",
     "lint:mdx": "node scripts/validate-project.mjs --mdx-only",
     "validate:devcontainer": "node scripts/validate-devcontainer.mjs",

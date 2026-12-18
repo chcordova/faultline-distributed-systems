@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "demo-syllabus-booster"
+    "default": "faultline-studio",
+    "production": "faultline-studio",
+    "demo": "demo-syllabus-booster"
   }
 }
