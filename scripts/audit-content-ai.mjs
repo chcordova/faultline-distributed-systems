@@ -18,8 +18,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const SEVERITY_RANK = { critical: 4, high: 3, medium: 2, low: 1 };
+const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 export function createAuditReportAjvValidator(rootDir = ROOT_DIR) {
   const schemaPath = path.join(rootDir, 'schemas/ai-audit-report.schema.json');
@@ -48,6 +53,9 @@ export async function callGeminiAudit({
   apiKey = process.env.GEMINI_API_KEY,
   model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
   fetchImpl = globalThis.fetch,
+  maxRetries = 4,
+  baseDelayMs = 1000,
+  sleepImpl = defaultSleep,
 }) {
   if (!apiKey || typeof apiKey !== 'string' || apiKey.trim().length === 0) {
     throw new Error(
@@ -61,16 +69,26 @@ export async function callGeminiAudit({
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const payload = buildGeminiAuditPayload({ file, frontmatter, body });
 
-  const response = await fetchImpl(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey.trim(),
-    },
-    body: JSON.stringify(payload),
-  });
+  let response;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    response = await fetchImpl(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey.trim(),
+      },
+      body: JSON.stringify(payload),
+    });
 
-  if (!response.ok) {
+    if (response.ok) break;
+
+    if (RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < maxRetries) {
+      const capMs = Math.min(16000, baseDelayMs * 2 ** attempt);
+      const delayMs = Math.floor(Math.random() * capMs) + 250;
+      await sleepImpl(delayMs);
+      continue;
+    }
+
     const errText = await response.text().catch(() => '');
     throw new Error(
       `Gemini API respondió HTTP ${response.status} al auditar ${file}: ${errText.slice(0, 300)}`

@@ -14,7 +14,7 @@
     "validate:schemas": "node scripts/validate-project.mjs",
     "lint:mdx": "node scripts/validate-project.mjs --mdx-only",
     "validate:devcontainer": "node scripts/validate-devcontainer.mjs",
-    "audit:ai": "node scripts/audit-content-ai.mjs --live",
+    "audit:ai": "node --env-file-if-exists=.env scripts/audit-content-ai.mjs --live",
     "audit:ai:mock": "node scripts/audit-content-ai.mjs --mock",
     "audit:ai:fixtures": "node scripts/audit-content-ai.mjs --mock --fixtures",
     "test": "node --test scripts/tests/*.test.mjs"

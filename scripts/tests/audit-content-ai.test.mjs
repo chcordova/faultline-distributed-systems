@@ -172,16 +172,61 @@ describe('Integración Gemini API (--live con fetch inyectado)', () => {
       mode: 'gemini',
       targets: ['scripts/fixtures/ai-eval/02-draft-as-standard-prose.fixture.mdx'],
       apiKey: 'test-key-never-logged',
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash-lite',
       fetchImpl: fakeFetch,
     });
 
-    assert.match(capturedUrl, /generativelanguage\.googleapis\.com.*gemini-2\.5-flash:generateContent/);
+    assert.match(capturedUrl, /generativelanguage\.googleapis\.com.*gemini-3\.5-flash-lite:generateContent/);
     assert.equal(capturedHeaders['x-goog-api-key'], 'test-key-never-logged');
     assert.equal(capturedBody.generationConfig.temperature, 0);
     assert.equal(report.mode, 'gemini');
     assert.equal(report.summary.critical, 1);
     assert.equal(report.summary.passed, false);
     assert.equal(report.findings[0].rule_id, 'GOV-DRAFT-PROSE');
+  });
+
+  it('reintenta automáticamente con backoff + jitter ante HTTP 503 transitorio', async () => {
+    let attempts = 0;
+    const fakeFetch = async () => {
+      attempts += 1;
+      if (attempts < 3) {
+        return {
+          ok: false,
+          status: 503,
+          async text() {
+            return 'Service Unavailable';
+          },
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            candidates: [
+              {
+                content: {
+                  parts: [{ text: JSON.stringify({ findings: [] }) }],
+                },
+              },
+            ],
+          };
+        },
+      };
+    };
+
+    const findings = await callGeminiAudit({
+      file: 'content/modules/M01.mdx',
+      frontmatter: { module_id: 'M01' },
+      body: '# M01',
+      apiKey: 'test-key-never-logged',
+      model: 'gemini-3.5-flash-lite',
+      fetchImpl: fakeFetch,
+      baseDelayMs: 1,
+      sleepImpl: async () => {},
+    });
+
+    assert.equal(attempts, 3);
+    assert.deepEqual(findings, []);
   });
 });
