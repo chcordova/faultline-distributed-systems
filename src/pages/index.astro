@@ -37,12 +37,13 @@ const sourceCounts = modules.reduce(
   },
   {} as Record<string, number>
 );
-const totalRfcsAndSpecs =
-  (sourceCounts.rfc ?? 0) + (sourceCounts['official-spec'] ?? 0);
+const totalSpecsAndRfcs =
+  (sourceCounts.rfc ?? 0) +
+  (sourceCounts['official-spec'] ?? 0) +
+  (sourceCounts['ietf-draft'] ?? 0);
 const totalPapers = sourceCounts.paper ?? 0;
 const totalBooks = sourceCounts['book-chapter'] ?? 0;
 const totalEngBlogs = sourceCounts['engineering-blog'] ?? 0;
-const totalDrafts = sourceCounts['ietf-draft'] ?? 0;
 ---
 
 <BaseLayout title="Aprende Sistemas Distribuidos desde Fallos Reales">
@@ -61,7 +62,7 @@ const totalDrafts = sourceCounts['ietf-draft'] ?? 0;
             Domina sistemas distribuidos desde fallos reales y decisiones de diseño
           </h1>
           <p class="editorial-body text-slate-600 dark:text-slate-300 max-w-xl">
-            6 bloques progresivos —de <strong class="text-slate-900 dark:text-slate-100">Fundamentos</strong> a <strong class="text-slate-900 dark:text-slate-100">Práctica Senior</strong> y <strong class="text-slate-900 dark:text-slate-100">Criterio Staff</strong>— respaldados por <strong class="text-slate-900 dark:text-slate-100">{totalReferences} fuentes primarias</strong>: {totalPapers} <em>papers</em> fundacionales, {totalRfcsAndSpecs} RFCs y especificaciones vigentes, {totalBooks} libros canónicos, {totalEngBlogs} reportes oficiales de ingeniería a hiperescala y {totalDrafts} borradores IETF en evolución.
+            6 bloques progresivos —de <strong class="text-slate-900 dark:text-slate-100">Fundamentos</strong> a <strong class="text-slate-900 dark:text-slate-100">Práctica Senior</strong> y <strong class="text-slate-900 dark:text-slate-100">Criterio Staff</strong>— respaldados por <strong class="text-slate-900 dark:text-slate-100">{totalReferences} fuentes primarias</strong>: {totalPapers} <em>papers</em> fundacionales, {totalSpecsAndRfcs} especificaciones técnicas y RFCs, {totalBooks} libros canónicos y {totalEngBlogs} reportes oficiales de ingeniería a hiperescala.
           </p>
         </div>
 
@@ -183,9 +184,6 @@ const totalDrafts = sourceCounts['ietf-draft'] ?? 0;
               d.tradeoff_cards.length,
               d.challenges.length
             );
-            const draftCount = d.references.filter(
-              (r) => r.source_type === 'ietf-draft'
-            ).length;
             return (
               <a
                 href={`/modules/${d.module_id}`}
@@ -204,14 +202,6 @@ const totalDrafts = sourceCounts['ietf-draft'] ?? 0;
                       <span class="text-xs text-slate-500 dark:text-slate-400">
                         ~{mins} min
                       </span>
-                      {draftCount > 0 && (
-                        <span
-                          class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30"
-                          title="Incluye especificaciones IETF en borrador que aún no son estándares RFC cerrados"
-                        >
-                          {draftCount} borrador{draftCount > 1 ? 'es' : ''} IETF
-                        </span>
-                      )}
                     </div>
                     <span
                       data-module-status-pill
