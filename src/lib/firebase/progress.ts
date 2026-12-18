@@ -258,7 +258,7 @@ export async function requestAiChallengeEvaluation(params: {
   moduleId: string;
   challengeId: string;
   responseText: string;
-}): Promise<ChallengeEvaluation> {
+}): Promise<{ evaluation: ChallengeEvaluation; cached: boolean }> {
   const services = getFirebaseServices();
   if (!services) {
     throw new Error(
@@ -288,6 +288,7 @@ export async function requestAiChallengeEvaluation(params: {
 
   const data = (await res.json().catch(() => ({}))) as {
     evaluation?: ChallengeEvaluation;
+    cached?: boolean;
     error?: string;
   };
 
@@ -297,5 +298,8 @@ export async function requestAiChallengeEvaluation(params: {
     );
   }
 
-  return data.evaluation;
+  return {
+    evaluation: data.evaluation,
+    cached: Boolean(data.cached),
+  };
 }

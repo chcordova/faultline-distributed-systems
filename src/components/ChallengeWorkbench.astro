@@ -70,7 +70,7 @@ const { moduleId, challenges } = Astro.props;
     class="hidden rounded-xl border border-indigo-200 dark:border-sky-500/30 bg-indigo-50/70 dark:bg-sky-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm"
   >
     <p class="text-indigo-950 dark:text-sky-100">
-      Estás trabajando en borrador local. <strong>Inicia sesión</strong> para sincronizar tus entregas en la nube y activar la evaluación con Gemini.
+      Puedes redactar tu borrador libremente. Al pulsar <strong>Evaluar con IA</strong> o iniciar sesión con Google, sincronizaremos tu entrega en la nube.
     </p>
     <button
       id="challenge-inline-signin-btn"
@@ -193,7 +193,7 @@ const { moduleId, challenges } = Astro.props;
                   data-eval-btn
                   class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 transition-colors cursor-pointer"
                 >
-                  Evaluar con IA (Gemini)
+                  Evaluar con IA
                 </button>
               </div>
               <span
@@ -215,7 +215,10 @@ const { moduleId, challenges } = Astro.props;
 
 <script>
   import { trackEvent } from '../lib/firebase/analytics';
-  import { getFirebaseServices } from '../lib/firebase/client';
+  import {
+    getFirebaseServices,
+    signInWithGoogle,
+  } from '../lib/firebase/client';
   import {
     loadChallengeSubmission,
     requestAiChallengeEvaluation,
@@ -266,7 +269,23 @@ const { moduleId, challenges } = Astro.props;
       authBanner.classList.toggle('hidden', !show);
     };
 
+    const pendingGuestDrafts = new Map<string, string>();
+
+    const captureCurrentDrafts = () => {
+      for (const card of cards) {
+        const challengeId = card.dataset.challengeCard || '';
+        const input = card.querySelector<HTMLTextAreaElement>(
+          '[data-challenge-input]'
+        );
+        const val = input?.value.trim() || '';
+        if (challengeId && val) {
+          pendingGuestDrafts.set(challengeId, val);
+        }
+      }
+    };
+
     inlineSignInBtn?.addEventListener('click', () => {
+      captureCurrentDrafts();
       window.dispatchEvent(new CustomEvent('sb:request-signin'));
     });
 
@@ -411,6 +430,7 @@ const { moduleId, challenges } = Astro.props;
     };
 
     const hydrateCards = async () => {
+      const isSignedIn = Boolean(getFirebaseServices()?.auth.currentUser);
       for (const card of cards) {
         const challengeId = card.dataset.challengeCard || '';
         const input = card.querySelector<HTMLTextAreaElement>(
@@ -420,11 +440,18 @@ const { moduleId, challenges } = Astro.props;
         const statusEl = card.querySelector<HTMLElement>('[data-status-msg]');
         const out = card.querySelector<HTMLElement>('[data-eval-output]');
         const saved = await loadChallengeSubmission(challengeId);
+        const preservedDraft = isSignedIn
+          ? pendingGuestDrafts.get(challengeId) || ''
+          : '';
+        if (saved && saved.response_text?.trim()) {
+          pendingGuestDrafts.delete(challengeId);
+        }
+        const effectiveText = saved?.response_text || preservedDraft || '';
         if (input) {
-          input.value = saved?.response_text || '';
+          input.value = effectiveText;
           if (countEl) countEl.textContent = `${input.value.length} caracteres`;
         }
-        if (statusEl) {
+        if (statusEl && !preservedDraft) {
           statusEl.textContent = '';
         }
         if (out) {
@@ -485,31 +512,82 @@ const { moduleId, challenges } = Astro.props;
           }
           return;
         }
-        if (statusEl) statusEl.textContent = 'Evaluando con Gemini...';
+
         evalBtn.setAttribute('disabled', 'true');
         evalBtn.classList.add('opacity-60');
         try {
-          const evaluation = await requestAiChallengeEvaluation({
+          const services = getFirebaseServices();
+          if (!services) {
+            throw new Error(
+              'Firebase no está configurado para evaluar retos con IA.'
+            );
+          }
+
+          // Flujo sin fricción: si es visitante (guest), abrir login de Google
+          // y conservar lo que escribió si aún no tenía entrega previa en Firestore.
+          if (!services.auth.currentUser) {
+            pendingGuestDrafts.set(challengeId, text);
+            if (statusEl) statusEl.textContent = 'Iniciando sesión con Google...';
+            await signInWithGoogle();
+            trackEvent('login', { method: 'google' });
+
+            const existingCloud = await loadChallengeSubmission(challengeId);
+            if (existingCloud?.response_text?.trim()) {
+              pendingGuestDrafts.delete(challengeId);
+              if (input) {
+                input.value = existingCloud.response_text;
+                if (countEl) {
+                  countEl.textContent = `${input.value.length} caracteres`;
+                }
+              }
+              if (existingCloud.evaluation && out) {
+                renderEvaluation(out, existingCloud.evaluation);
+              }
+              if (statusEl) {
+                statusEl.textContent =
+                  'Sesión iniciada. Cargamos tu entrega previa de la nube; edita y pulsa Evaluar con IA si deseas actualizarla.';
+              }
+              return;
+            }
+
+            if (input) {
+              input.value = text;
+              if (countEl) countEl.textContent = `${text.length} caracteres`;
+            }
+          }
+
+          if (statusEl) statusEl.textContent = 'Evaluando con IA...';
+          const { evaluation, cached } = await requestAiChallengeEvaluation({
             moduleId,
             challengeId,
             responseText: text,
           });
-          await saveChallengeSubmission(moduleId, challengeId, text, evaluation);
+          pendingGuestDrafts.delete(challengeId);
+          if (!cached) {
+            await saveChallengeSubmission(moduleId, challengeId, text, evaluation);
+          }
           if (out) renderEvaluation(out, evaluation);
-          if (statusEl) statusEl.textContent = 'Evaluación completada ✓';
-          const scoreBucket =
-            evaluation.score_0_100 >= 80
-              ? '80-100'
-              : evaluation.score_0_100 >= 60
-                ? '60-79'
-                : '0-59';
-          trackEvent('challenge_evaluated', {
-            module_id: moduleId,
-            challenge_id: challengeId,
-            score_bucket: scoreBucket,
-            model: evaluation.model || 'gemini',
-          });
+          if (statusEl) {
+            statusEl.textContent = cached
+              ? 'Evaluación recuperada sin cambios ✓ (sin consumo extra)'
+              : 'Evaluación completada ✓';
+          }
+          if (!cached) {
+            const scoreBucket =
+              evaluation.score_0_100 >= 80
+                ? '80-100'
+                : evaluation.score_0_100 >= 60
+                  ? '60-79'
+                  : '0-59';
+            trackEvent('challenge_evaluated', {
+              module_id: moduleId,
+              challenge_id: challengeId,
+              score_bucket: scoreBucket,
+              model: evaluation.model || 'gemini',
+            });
+          }
         } catch (err) {
+          pendingGuestDrafts.delete(challengeId);
           if (statusEl) {
             statusEl.textContent =
               err instanceof Error ? err.message : 'Error en evaluación IA';

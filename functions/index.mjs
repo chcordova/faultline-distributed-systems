@@ -6,7 +6,10 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { defineSecret } from 'firebase-functions/params';
 import { onRequest } from 'firebase-functions/v2/https';
-import { createEvaluateChallengeHandler } from './lib/evaluate-challenge.mjs';
+import {
+  createEvaluateChallengeHandler,
+  evaluateRateLimitState,
+} from './lib/evaluate-challenge.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -55,6 +58,25 @@ const handler = createEvaluateChallengeHandler({
     return process.env.GEMINI_API_KEY || '';
   },
   allowOfflineFallback: isEmulator,
+  getExistingSubmission: async (uid, challengeId) => {
+    const snap = await db.doc(`users/${uid}/submissions/${challengeId}`).get();
+    return snap.exists ? snap.data() : null;
+  },
+  consumeRateLimit: async (uid, nowMs) => {
+    const ref = db.doc(`_server_rate_limits/${uid}`);
+    return db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const decision = evaluateRateLimitState(
+        snap.exists ? snap.data() : null,
+        nowMs
+      );
+      if (!decision.allowed) {
+        return decision;
+      }
+      tx.set(ref, decision.nextState, { merge: true });
+      return { allowed: true };
+    });
+  },
   saveSubmission: async (uid, submission) => {
     await db
       .doc(`users/${uid}/submissions/${submission.challenge_id}`)

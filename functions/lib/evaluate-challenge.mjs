@@ -1,7 +1,76 @@
+import crypto from 'node:crypto';
 import { z } from 'zod';
 
 export const DEFAULT_EVAL_MODEL = 'gemini-3.5-flash-lite';
+export const DEFAULT_COOLDOWN_MS = 30_000;
+export const DEFAULT_DAILY_LIMIT = 20;
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+export function computeResponseHash(responseText) {
+  return crypto.createHash('sha256').update(String(responseText || '').trim()).digest('hex');
+}
+
+export function evaluateRateLimitState(
+  currentState,
+  nowMs = Date.now(),
+  { cooldownMs = DEFAULT_COOLDOWN_MS, dailyLimit = DEFAULT_DAILY_LIMIT } = {}
+) {
+  const nowDate = new Date(nowMs);
+  const dayKey = nowDate.toISOString().slice(0, 10);
+  const lastMs =
+    typeof currentState?.last_evaluated_ms === 'number'
+      ? currentState.last_evaluated_ms
+      : 0;
+
+  if (lastMs > 0 && nowMs - lastMs < cooldownMs) {
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((cooldownMs - (nowMs - lastMs)) / 1000)
+    );
+    return {
+      allowed: false,
+      reason: 'cooldown',
+      retryAfterSeconds,
+      message: `Espera ${retryAfterSeconds}s antes de solicitar otra evaluación con IA.`,
+    };
+  }
+
+  const sameDay = currentState?.day_key === dayKey;
+  const currentCount = sameDay && typeof currentState?.daily_count === 'number'
+    ? currentState.daily_count
+    : 0;
+
+  if (currentCount >= dailyLimit) {
+    const nextMidnightMs = Date.UTC(
+      nowDate.getUTCFullYear(),
+      nowDate.getUTCMonth(),
+      nowDate.getUTCDate() + 1,
+      0,
+      0,
+      0
+    );
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((nextMidnightMs - nowMs) / 1000)
+    );
+    return {
+      allowed: false,
+      reason: 'daily_limit',
+      retryAfterSeconds,
+      message: `Alcanzaste el límite diario de ${dailyLimit} evaluaciones con IA. Intenta nuevamente mañana (UTC).`,
+    };
+  }
+
+  return {
+    allowed: true,
+    nextState: {
+      day_key: dayKey,
+      daily_count: currentCount + 1,
+      last_evaluated_ms: nowMs,
+      updated_at: nowDate.toISOString(),
+    },
+  };
+}
 
 export const EvaluateRequestSchema = z
   .object({
@@ -173,11 +242,14 @@ ${responseText}`;
 export function createEvaluateChallengeHandler({
   verifyIdToken,
   catalog,
+  getExistingSubmission = null,
+  consumeRateLimit = null,
   saveSubmission = null,
   getApiKey = () => process.env.GEMINI_API_KEY || '',
   getModel = () => process.env.GEMINI_MODEL || DEFAULT_EVAL_MODEL,
   allowOfflineFallback = process.env.FUNCTIONS_EMULATOR === 'true' ||
     !process.env.K_SERVICE,
+  now = () => Date.now(),
   fetchImpl = globalThis.fetch,
 }) {
   return async function handleEvaluateChallenge(req, res) {
@@ -230,6 +302,42 @@ export function createEvaluateChallengeHandler({
     }
 
     try {
+      const responseHash = computeResponseHash(response_text);
+
+      // 1. Idempotencia por hash: evita re-evaluar exactamente el mismo texto sin cambios
+      if (getExistingSubmission) {
+        const existing = await getExistingSubmission(decodedToken.uid, challenge_id);
+        const existingHash =
+          existing?.response_sha256 ||
+          (typeof existing?.response_text === 'string'
+            ? computeResponseHash(existing.response_text)
+            : '');
+        if (existing?.evaluation && existingHash === responseHash) {
+          res.status(200).json({ evaluation: existing.evaluation, cached: true });
+          return;
+        }
+      }
+
+      // 2. Rate limiting server-side por uid (cooldown + tope diario)
+      if (consumeRateLimit) {
+        const limit = await consumeRateLimit(decodedToken.uid, now());
+        if (!limit?.allowed) {
+          const retryAfter = String(limit?.retryAfterSeconds || 30);
+          if (typeof res.set === 'function') {
+            res.set('Retry-After', retryAfter);
+          } else if (typeof res.setHeader === 'function') {
+            res.setHeader('Retry-After', retryAfter);
+          }
+          res.status(429).json({
+            error:
+              limit?.message ||
+              'Has superado temporalmente el límite de evaluaciones con IA. Intenta de nuevo en unos segundos.',
+            retry_after_seconds: Number(retryAfter),
+          });
+          return;
+        }
+      }
+
       const apiKey = getApiKey();
       const hasApiKey = Boolean(apiKey && apiKey.trim().length > 0);
       if (!hasApiKey && !allowOfflineFallback) {
@@ -261,12 +369,13 @@ export function createEvaluateChallengeHandler({
           challenge_id,
           catalog_version,
           response_text,
+          response_sha256: responseHash,
           evaluation,
           updated_at: evaluation.evaluated_at,
         });
       }
 
-      res.status(200).json({ evaluation });
+      res.status(200).json({ evaluation, cached: false });
     } catch (err) {
       res.status(502).json({
         error:
