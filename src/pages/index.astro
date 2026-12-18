@@ -28,6 +28,21 @@ const totalReferences = modules.reduce(
   (acc, m) => acc + m.data.references.length,
   0
 );
+const sourceCounts = modules.reduce(
+  (acc, m) => {
+    for (const r of m.data.references) {
+      acc[r.source_type] = (acc[r.source_type] ?? 0) + 1;
+    }
+    return acc;
+  },
+  {} as Record<string, number>
+);
+const totalRfcsAndSpecs =
+  (sourceCounts.rfc ?? 0) + (sourceCounts['official-spec'] ?? 0);
+const totalPapers = sourceCounts.paper ?? 0;
+const totalBooks = sourceCounts['book-chapter'] ?? 0;
+const totalEngBlogs = sourceCounts['engineering-blog'] ?? 0;
+const totalDrafts = sourceCounts['ietf-draft'] ?? 0;
 ---
 
 <BaseLayout title="Aprende Sistemas Distribuidos desde Fallos Reales">
@@ -46,7 +61,7 @@ const totalReferences = modules.reduce(
             Domina sistemas distribuidos desde fallos reales y decisiones de diseño
           </h1>
           <p class="editorial-body text-slate-600 dark:text-slate-300 max-w-xl">
-            6 bloques progresivos —de <strong class="text-slate-900 dark:text-slate-100">Fundamentos</strong> a <strong class="text-slate-900 dark:text-slate-100">Práctica Senior</strong> y <strong class="text-slate-900 dark:text-slate-100">Criterio Staff</strong>— respaldados por {totalReferences} fuentes primarias y retos evaluados por IA.
+            6 bloques progresivos —de <strong class="text-slate-900 dark:text-slate-100">Fundamentos</strong> a <strong class="text-slate-900 dark:text-slate-100">Práctica Senior</strong> y <strong class="text-slate-900 dark:text-slate-100">Criterio Staff</strong>— respaldados por <strong class="text-slate-900 dark:text-slate-100">{totalReferences} fuentes primarias</strong>: {totalPapers} <em>papers</em> fundacionales, {totalRfcsAndSpecs} RFCs y especificaciones vigentes, {totalBooks} libros canónicos, {totalEngBlogs} reportes oficiales de ingeniería a hiperescala y {totalDrafts} borradores IETF en evolución.
           </p>
         </div>
 
