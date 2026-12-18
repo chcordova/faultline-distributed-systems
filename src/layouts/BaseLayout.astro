@@ -368,6 +368,7 @@ const searchIndex = buildGlobalSearchIndex(allModules);
     />
 
     <script>
+      import { initAnalytics, trackEvent } from '../lib/firebase/analytics';
       import {
         getFirebaseServices,
         onAuthChange,
@@ -376,6 +377,8 @@ const searchIndex = buildGlobalSearchIndex(allModules);
       } from '../lib/firebase/client';
       import { loadAllProgress } from '../lib/firebase/progress';
       import type { SearchIndexItem } from '../lib/content/displayHelpers';
+
+      void initAnalytics();
 
       // Mobile drawer controls
       const sidebar = document.getElementById('academy-sidebar');
@@ -411,6 +414,7 @@ const searchIndex = buildGlobalSearchIndex(allModules);
           localStorage.setItem('sb:theme', nextDark ? 'dark' : 'light');
         } catch {}
         syncThemeLabel();
+        trackEvent('theme_toggled', { theme: nextDark ? 'dark' : 'light' });
       });
 
       // Global Search across all 6 modules
@@ -569,6 +573,7 @@ const searchIndex = buildGlobalSearchIndex(allModules);
               await signOutUser();
             } else {
               await signInWithGoogle();
+              trackEvent('login', { method: 'google' });
             }
           } catch (err) {
             alert(err instanceof Error ? err.message : 'Error de autenticación');

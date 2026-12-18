@@ -214,6 +214,7 @@ const { moduleId, challenges } = Astro.props;
 </section>
 
 <script>
+  import { trackEvent } from '../lib/firebase/analytics';
   import { getFirebaseServices } from '../lib/firebase/client';
   import {
     loadChallengeSubmission,
@@ -476,6 +477,18 @@ const { moduleId, challenges } = Astro.props;
           await saveChallengeSubmission(moduleId, challengeId, text, evaluation);
           if (out) renderEvaluation(out, evaluation);
           if (statusEl) statusEl.textContent = 'Evaluación completada ✓';
+          const scoreBucket =
+            evaluation.score_0_100 >= 80
+              ? '80-100'
+              : evaluation.score_0_100 >= 60
+                ? '60-79'
+                : '0-59';
+          trackEvent('challenge_evaluated', {
+            module_id: moduleId,
+            challenge_id: challengeId,
+            score_bucket: scoreBucket,
+            model: evaluation.model || 'gemini',
+          });
         } catch (err) {
           if (statusEl) {
             statusEl.textContent =

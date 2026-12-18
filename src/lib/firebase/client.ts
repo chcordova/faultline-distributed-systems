@@ -22,6 +22,7 @@ export interface FirebaseServices {
   auth: Auth;
   db: Firestore;
   projectId: string;
+  measurementId: string;
   isEmulator: boolean;
   evaluateUrl: string;
 }
@@ -43,6 +44,9 @@ export function getFirebaseServices(): FirebaseServices | null {
     return null;
   }
 
+  const measurementId =
+    import.meta.env.PUBLIC_FIREBASE_MEASUREMENT_ID || '';
+
   const config = {
     apiKey:
       import.meta.env.PUBLIC_FIREBASE_API_KEY ||
@@ -54,6 +58,7 @@ export function getFirebaseServices(): FirebaseServices | null {
     appId:
       import.meta.env.PUBLIC_FIREBASE_APP_ID ||
       (isEmulator ? '1:000000000000:web:demo' : ''),
+    ...(measurementId ? { measurementId } : {}),
   };
 
   if (!config.apiKey) {
@@ -78,7 +83,15 @@ export function getFirebaseServices(): FirebaseServices | null {
       ? `http://127.0.0.1:5001/${projectId}/us-central1/evaluateChallenge`
       : `/api/evaluateChallenge`);
 
-  cachedServices = { app, auth, db, projectId, isEmulator, evaluateUrl };
+  cachedServices = {
+    app,
+    auth,
+    db,
+    projectId,
+    measurementId,
+    isEmulator,
+    evaluateUrl,
+  };
   return cachedServices;
 }
 

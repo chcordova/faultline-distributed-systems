@@ -57,7 +57,7 @@ const stages = [
   activeModule={data.module_id}
   breadcrumb={`${moduleNum} · ${data.title}`}
 >
-  <div class="space-y-8" data-module-workspace>
+  <div class="space-y-8" data-module-workspace data-module-id={data.module_id}>
     <!-- Compact Human-First Module Hero -->
     <header class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -255,8 +255,14 @@ const stages = [
 </BaseLayout>
 
 <script>
+  import { trackEvent } from '../../lib/firebase/analytics';
+
   const ws = document.querySelector<HTMLElement>('[data-module-workspace]');
   if (ws) {
+    const moduleId = ws.dataset.moduleId || '';
+    if (moduleId) {
+      trackEvent('module_opened', { module_id: moduleId });
+    }
     const stageOrder = [
       { id: 'ejes', label: 'Temario y Profundidad' },
       { id: 'casos', label: 'Casos e Incidentes' },
@@ -312,8 +318,16 @@ const stages = [
         }
       }
 
-      if (updateHash && window.location.hash !== `#${activeId}`) {
-        history.replaceState(null, '', `#${activeId}`);
+      if (updateHash) {
+        if (window.location.hash !== `#${activeId}`) {
+          history.replaceState(null, '', `#${activeId}`);
+        }
+        if (moduleId) {
+          trackEvent('stage_tab_selected', {
+            module_id: moduleId,
+            stage: activeId,
+          });
+        }
       }
     };
 

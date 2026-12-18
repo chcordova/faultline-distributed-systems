@@ -162,6 +162,7 @@ const levelMeta = t.depthLevels;
 </section>
 
 <script>
+  import { trackEvent } from '../lib/firebase/analytics';
   import {
     loadModuleProgress,
     saveAxisProgress,
@@ -215,7 +216,12 @@ const levelMeta = t.depthLevels;
 
     for (const tab of globalTabs) {
       tab.addEventListener('click', () => {
-        applyLevelFilter(tab.dataset.globalLevel || '1');
+        const target = tab.dataset.globalLevel || '1';
+        applyLevelFilter(target);
+        trackEvent('depth_level_selected', {
+          module_id: moduleId,
+          depth: target,
+        });
       });
     }
 
@@ -296,6 +302,12 @@ const levelMeta = t.depthLevels;
           try {
             await saveAxisProgress(moduleId, axisId, next);
             window.dispatchEvent(new CustomEvent('sb:progress-changed'));
+            trackEvent('progress_toggled', {
+              module_id: moduleId,
+              axis_id: axisId,
+              level: key,
+              completed: cb.checked,
+            });
           } catch (err) {
             console.error('Error guardando progreso:', err);
           }

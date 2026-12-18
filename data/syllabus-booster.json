@@ -13,7 +13,7 @@
       "module_id": "M01",
       "title": "Contratos, Red y Seguridad",
       "goal": "Diseñar, endurecer y operar contratos de API, transporte moderno (HTTP/2, HTTP/3, TLS 1.3), tiempo real, identidad Zero Trust y protección de borde con idempotencia HTTP bajo fallos reales.",
-      "status": "review",
+      "status": "published",
       "scope_boundaries": {
         "in_scope": [
           "Contratos de API (REST, GraphQL, gRPC) y semántica HTTP vigente (RFC 9110, RFC 10008 QUERY, RFC 9457 Problem Details)",
@@ -262,7 +262,7 @@
       "module_id": "M02",
       "title": "Persistencia y Concurrencia",
       "goal": "Seleccionar motores de almacenamiento, diseñar índices y claves sin degradación, dominar aislamiento ACID/MVCC y escalar bases de datos con sharding, réplicas y connection pools dimensionados cuantitativamente.",
-      "status": "review",
+      "status": "published",
       "scope_boundaries": {
         "in_scope": [
           "Paradigmas SQL vs. NoSQL/NewSQL, motores físicos B-Tree vs. LSM-Tree, Conjetura RUM y normalización vs. desnormalización",
@@ -511,7 +511,7 @@
       "module_id": "M03",
       "title": "Caché y Performance",
       "goal": "Arquitectar jerarquías de caché en memoria, híbridas RAM+SSD y en el borde CDN/Anycast, eligiendo políticas modernas de admisión/desalojo y blindando los sistemas contra stampede, poisoning y fallos metaestables.",
-      "status": "review",
+      "status": "published",
       "scope_boundaries": {
         "in_scope": [
           "Jerarquías de caché (in-process L1, distribuida L2, híbrida RAM+NVMe SSD) y patrones Cache-Aside, Read/Write-Through y Write-Back",
@@ -761,7 +761,7 @@
       "module_id": "M04",
       "title": "Sistemas Distribuidos, Teoría y Mensajería",
       "goal": "Dominar la escalabilidad cuantitativa (Amdahl y USL), balanceo L4/L7 moderno, mensajería y event streaming (Kafka/KRaft vs. brokers), modelos de consistencia (CAP/PACELC), consenso (FLP/Paxos/Raft) y gestión del tiempo en sistemas distribuidos.",
-      "status": "review",
+      "status": "published",
       "scope_boundaries": {
         "in_scope": [
           "Balanceo de carga L4/L7 (ECMP, DSR, Maglev, Katran eBPF/XDP), Power of Two Choices, Consistent Hashing con Bounded Loads y subsetting determinista",
@@ -1012,7 +1012,7 @@
       "module_id": "M05",
       "title": "Arquitectura y Consistencia en Flujos Distribuidos",
       "goal": "Decidir fronteras de servicio y modularidad con criterio económico y evolutivo, diseñar flujos consistentes con Outbox+CDC, Sagas y CQRS/Event Sourcing, y garantizar corrección distribuida mediante fencing tokens e idempotencia end-to-end.",
-      "status": "review",
+      "status": "published",
       "scope_boundaries": {
         "in_scope": [
           "Topologías evolutivas: Monolito, Monolito Modular y Microservicios; Ley de Conway, Bounded Contexts, Aggregates y Architecture Quantum",
@@ -1257,7 +1257,7 @@
       "module_id": "M06",
       "title": "Resiliencia, Observabilidad y Producción",
       "goal": "Operar sistemas distribuidos resilientes frente a sobrecarga y fallos metaestables, instrumentarlos con observabilidad de alta cardinalidad y SLOs accionables, y diseñar despliegues seguros, graceful shutdown y recuperación ante desastres (DR).",
-      "status": "review",
+      "status": "published",
       "scope_boundaries": {
         "in_scope": [
           "Ingeniería de resiliencia a escala: timeouts, amplificación multiplicativa de reintentos, Full/Equal/Decorrelated Jitter, retry budgets, circuit breakers, bulkheads, backpressure, load shedding, DLQ/poison pills y fallos metaestables",
