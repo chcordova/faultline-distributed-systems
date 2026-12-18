@@ -6,6 +6,9 @@ import {
   formatAxisNumber,
   formatModuleNumber,
 } from '../lib/content/displayHelpers';
+import { LOCALE_TERMINOLOGY } from '../lib/i18n/labels';
+
+const t = LOCALE_TERMINOLOGY.es;
 
 const modules = (await getCollection('modules')).sort((a, b) =>
   a.data.module_id.localeCompare(b.data.module_id)
@@ -55,14 +58,14 @@ const totalEngBlogs = sourceCounts['engineering-blog'] ?? 0;
           <div class="inline-flex items-center gap-2 rounded-full border border-indigo-200/90 dark:border-sky-500/30 bg-indigo-50/80 dark:bg-sky-500/10 px-3 py-1 text-xs font-medium text-indigo-700 dark:text-sky-300">
             <span>FaultLine Studio</span>
             <span class="opacity-40">·</span>
-            <span>De Senior a Staff Architect</span>
+            <span>{t.audienceBadge}</span>
           </div>
 
           <h1 class="text-3xl sm:text-[2.35rem] font-bold tracking-tight text-slate-950 dark:text-white leading-[1.14] text-balance">
             Domina sistemas distribuidos desde fallos reales y decisiones de diseño
           </h1>
           <p class="editorial-body text-slate-600 dark:text-slate-300 max-w-xl">
-            6 bloques progresivos —de <strong class="text-slate-900 dark:text-slate-100">Fundamentos</strong> a <strong class="text-slate-900 dark:text-slate-100">Práctica Senior</strong> y <strong class="text-slate-900 dark:text-slate-100">Criterio Staff</strong>— respaldados por <strong class="text-slate-900 dark:text-slate-100">{totalReferences} fuentes primarias</strong>: {totalPapers} <em>papers</em> fundacionales, {totalSpecsAndRfcs} especificaciones técnicas y RFCs, {totalBooks} libros canónicos y {totalEngBlogs} reportes oficiales de ingeniería a hiperescala.
+            6 bloques progresivos —de <strong class="text-slate-900 dark:text-slate-100">{t.depthLevels[0].short}</strong> a <strong class="text-slate-900 dark:text-slate-100">{t.depthLevels[1].short}</strong> y <strong class="text-slate-900 dark:text-slate-100">{t.depthLevels[2].short}</strong>— respaldados por <strong class="text-slate-900 dark:text-slate-100">{totalReferences} fuentes primarias</strong>: {totalPapers} <em>papers</em> fundacionales, {totalSpecsAndRfcs} especificaciones técnicas y RFCs, {totalBooks} libros canónicos y {totalEngBlogs} reportes oficiales de ingeniería a hiperescala.
           </p>
         </div>
 
