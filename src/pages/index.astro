@@ -31,130 +31,131 @@ const totalReferences = modules.reduce(
 ---
 
 <BaseLayout title="Aprende Sistemas Distribuidos desde Fallos Reales">
-  <div class="space-y-10">
-    <!-- Hero + Continue Studying CTA -->
-    <section class="grid gap-6 lg:grid-cols-12 items-start">
-      <div class="lg:col-span-7 space-y-4">
-        <div class="inline-flex items-center gap-2 rounded-full border border-indigo-200 dark:border-sky-500/30 bg-indigo-50 dark:bg-sky-500/10 px-3 py-1 text-xs font-medium text-indigo-700 dark:text-sky-300">
-          <span>FaultLine Studio</span>
-          <span class="opacity-40">·</span>
-          <span>De Senior a Staff Architect</span>
+  <div class="space-y-9">
+    <!-- Hero + Continue Studying CTA (Atmospheric Editorial Header) -->
+    <section class="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800/90 bg-gradient-to-br from-white via-white to-indigo-50/60 dark:from-slate-900/90 dark:via-[#0F172A] dark:to-sky-950/30 p-6 sm:p-8 shadow-xs">
+      <div class="grid gap-7 lg:grid-cols-12 items-center">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="inline-flex items-center gap-2 rounded-full border border-indigo-200/90 dark:border-sky-500/30 bg-indigo-50/80 dark:bg-sky-500/10 px-3 py-1 text-xs font-medium text-indigo-700 dark:text-sky-300">
+            <span>FaultLine Studio</span>
+            <span class="opacity-40">·</span>
+            <span>De Senior a Staff Architect</span>
+          </div>
+
+          <h1 class="text-3xl sm:text-[2.35rem] font-bold tracking-tight text-slate-950 dark:text-white leading-[1.14] text-balance">
+            Domina sistemas distribuidos desde fallos reales y decisiones de diseño
+          </h1>
+          <p class="editorial-body text-slate-600 dark:text-slate-300 max-w-xl">
+            6 bloques progresivos —de <strong class="text-slate-900 dark:text-slate-100">Fundamentos</strong> a <strong class="text-slate-900 dark:text-slate-100">Práctica Senior</strong> y <strong class="text-slate-900 dark:text-slate-100">Criterio Staff</strong>— respaldados por {totalReferences} fuentes primarias y retos evaluados por IA.
+          </p>
         </div>
 
-        <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white leading-tight">
-          Aprende sistemas distribuidos desde fallos reales y decisiones de diseño
-        </h1>
-        <p class="editorial-body text-slate-600 dark:text-slate-300 max-w-2xl">
-          Domina la arquitectura de producción en 6 bloques progresivos —de <strong>Fundamentos</strong> a <strong>Práctica Senior</strong> y <strong>Criterio Staff</strong>—, analizando incidentes reales, contrastando <em>trade-offs</em> y resolviendo retos evaluados por IA.
-        </p>
+        <!-- Smart Continue Studying Card -->
+        <div class="lg:col-span-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white/90 dark:bg-slate-950/75 p-5 sm:p-6 shadow-xs space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-sky-300">
+              Tu avance global
+            </span>
+            <span
+              id="dashboard-global-badge"
+              class="font-mono text-xs font-semibold text-slate-700 dark:text-slate-200"
+            >
+              0 / {totalAxes * 3} niveles (0%)
+            </span>
+          </div>
 
-        <!-- 4-Step Method Stepper -->
-        <ol
-          aria-label="Cómo funciona FaultLine"
-          class="flex flex-wrap items-center gap-x-2.5 gap-y-2 pt-2 text-xs text-slate-600 dark:text-slate-300"
-        >
-          {[
-            { num: '1', label: 'Domina el fundamento' },
-            { num: '2', label: 'Investiga fallos reales' },
-            { num: '3', label: 'Evalúa trade-offs' },
-            { num: '4', label: 'Resuelve retos con IA' },
-          ].map((step, idx) => (
-            <li class="inline-flex items-center gap-1.5">
-              {idx > 0 && (
-                <span aria-hidden="true" class="text-slate-300 dark:text-slate-700 mr-1">
-                  →
-                </span>
-              )}
-              <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-50 dark:bg-sky-500/15 border border-indigo-200 dark:border-sky-400/30 font-mono text-[10px] font-bold text-indigo-700 dark:text-sky-300">
-                {step.num}
-              </span>
-              <span class="font-medium">{step.label}</span>
-            </li>
-          ))}
-        </ol>
+          <div class="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div
+              id="dashboard-global-bar"
+              class="h-full rounded-full bg-indigo-600 dark:bg-sky-400 transition-all duration-300"
+              style="width: 0%"
+            />
+          </div>
+
+          <div class="pt-0.5 space-y-1">
+            <div class="text-xs text-slate-500 dark:text-slate-400">
+              Siguiente paso recomendado
+            </div>
+            <div
+              id="continue-module-title"
+              class="text-sm font-semibold text-slate-900 dark:text-white leading-snug"
+            >
+              01 · {modules[0]?.data.title}
+            </div>
+          </div>
+
+          <a
+            id="continue-module-link"
+            href="/modules/M01"
+            class="inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 transition-colors shadow-xs"
+          >
+            <span id="continue-module-cta">Comenzar estudio</span>
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
       </div>
 
-      <!-- Smart Continue Studying Card -->
-      <div class="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-6 shadow-xs space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-sky-300">
-            Tu avance global
-          </span>
-          <span
-            id="dashboard-global-badge"
-            class="font-mono text-xs font-semibold text-slate-700 dark:text-slate-200"
-          >
-            0 / {totalAxes * 3} hitos (0%)
-          </span>
-        </div>
-
-        <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-          <div
-            id="dashboard-global-bar"
-            class="h-full rounded-full bg-indigo-600 dark:bg-sky-400 transition-all duration-300"
-            style="width: 0%"
-          />
-        </div>
-
-        <div class="pt-1 space-y-1">
-          <div class="text-xs text-slate-500 dark:text-slate-400">
-            Siguiente paso recomendado
-          </div>
-          <div
-            id="continue-module-title"
-            class="text-sm font-semibold text-slate-900 dark:text-white"
-          >
-            01 · {modules[0]?.data.title}
-          </div>
-        </div>
-
-        <a
-          id="continue-module-link"
-          href="/modules/M01"
-          class="inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 transition-colors"
-        >
-          <span id="continue-module-cta">Comenzar en 01</span>
-          <span aria-hidden="true">→</span>
-        </a>
-      </div>
-    </section>
-
-    <!-- Editorial Stats Strip -->
-    <section
-      aria-label="Resumen del programa"
-      class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-200 dark:bg-slate-800"
-    >
-      {[
-        { label: 'Bloques', value: modules.length },
-        { label: 'Temas clave', value: totalAxes },
-        { label: 'Decisiones', value: totalCards },
-        { label: 'Retos con IA', value: totalChallenges },
-        { label: 'Incidentes reales', value: totalIncidents },
-        { label: 'Fuentes primarias', value: totalReferences },
-      ].map((kpi) => (
-        <div class="bg-white dark:bg-slate-900/90 px-4 py-3.5">
-          <div class="text-xl font-bold font-mono text-slate-950 dark:text-white">
-            {kpi.value}
-          </div>
-          <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {kpi.label}
-          </div>
-        </div>
-      ))}
+      <!-- Unified 4-Step Method + Metrics Strip (Zero Orphan Wrap, Saves Vertical Space) -->
+      <ol
+        aria-label="Cómo funciona FaultLine"
+        class="mt-7 pt-6 border-t border-slate-200/80 dark:border-slate-800/80 grid grid-cols-2 lg:grid-cols-4 gap-4"
+      >
+        {[
+          {
+            num: '1',
+            title: 'Domina el fundamento',
+            metric: `${totalAxes} temas en 3 niveles`,
+          },
+          {
+            num: '2',
+            title: 'Investiga fallos reales',
+            metric: `${totalIncidents} incidentes verificados`,
+          },
+          {
+            num: '3',
+            title: 'Evalúa trade-offs',
+            metric: `${totalCards} decisiones clave`,
+          },
+          {
+            num: '4',
+            title: 'Resuelve retos con IA',
+            metric: `${totalChallenges} Post-Mortems y ADRs`,
+          },
+        ].map((step) => (
+          <li class="flex items-start gap-3">
+            <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-50 dark:bg-sky-500/15 border border-indigo-200 dark:border-sky-400/30 font-mono text-[11px] font-bold text-indigo-700 dark:text-sky-300 mt-0.5">
+              {step.num}
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs sm:text-[13px] font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                {step.title}
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                {step.metric}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
     </section>
 
     <!-- 2-Column Spacious Curriculum Roadmap (01–06) -->
     <section aria-labelledby="roadmap-heading" class="space-y-5">
-      <div>
-        <h2
-          id="roadmap-heading"
-          class="text-xl font-bold tracking-tight text-slate-950 dark:text-white"
-        >
-          Ruta de Aprendizaje (01–06)
-        </h2>
-        <p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-          Elige un bloque para explorar sus temas por profundidad, incidentes reales, decisiones de arquitectura y laboratorio práctico.
-        </p>
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2
+            id="roadmap-heading"
+            class="text-xl font-bold tracking-tight text-slate-950 dark:text-white"
+          >
+            Ruta de Aprendizaje (01–06)
+          </h2>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+            6 bloques sin solapamientos — avanza en orden o salta directo al área que necesitas reforzar.
+          </p>
+        </div>
+        <span class="text-xs font-mono text-slate-400 dark:text-slate-500">
+          {modules.length} bloques · {totalReferences} fuentes primarias
+        </span>
       </div>
 
       <div class="grid gap-5 md:grid-cols-2">
@@ -177,12 +178,12 @@ const totalReferences = modules.reduce(
                 data-module-num={num}
                 data-module-title={`${num} · ${d.title}`}
                 data-axis-ids={d.axes.map((a) => a.axis_id).join(',')}
-                class="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-indigo-400 dark:hover:border-sky-500/60 hover:shadow-md dark:hover:bg-slate-900 p-6 flex flex-col justify-between gap-5 transition-all"
+                class="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-indigo-400 dark:hover:border-sky-500/60 hover:shadow-md dark:hover:bg-slate-900 p-5 sm:p-6 flex flex-col justify-between gap-4 transition-all"
               >
-                <div class="space-y-3.5">
+                <div class="space-y-3">
                   <div class="flex items-center justify-between gap-2 flex-wrap">
                     <div class="flex items-center gap-2">
-                      <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30">
+                      <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30">
                         {num}
                       </span>
                       <span class="text-xs text-slate-500 dark:text-slate-400">
@@ -209,12 +210,12 @@ const totalReferences = modules.reduce(
                     <h3 class="text-lg font-bold text-slate-950 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-sky-300 transition-colors">
                       {d.title}
                     </h3>
-                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2">
                       {d.goal}
                     </p>
                   </div>
 
-                  <ul class="space-y-1.5 pt-1">
+                  <ul class="space-y-1 pt-1">
                     {d.axes.map((ax, idx) => (
                       <li class="flex items-baseline gap-2 text-xs text-slate-600 dark:text-slate-400">
                         <span class="font-mono text-[11px] text-indigo-600 dark:text-sky-400 shrink-0">
@@ -226,7 +227,7 @@ const totalReferences = modules.reduce(
                   </ul>
                 </div>
 
-                <div class="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <div class="space-y-2.5 pt-3.5 border-t border-slate-100 dark:border-slate-800">
                   <div class="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                     <div
                       data-module-bar
@@ -308,7 +309,7 @@ const totalReferences = modules.reduce(
     const badgeEl = document.getElementById('dashboard-global-badge');
     const barEl = document.getElementById('dashboard-global-bar');
     if (badgeEl) {
-      badgeEl.textContent = `${globalDone} / ${globalTotal} hitos (${globalPct}%)`;
+      badgeEl.textContent = `${globalDone} / ${globalTotal} niveles (${globalPct}%)`;
     }
     if (barEl) barEl.style.width = `${globalPct}%`;
 
@@ -323,9 +324,7 @@ const totalReferences = modules.reduce(
       if (linkEl) linkEl.href = `/modules/${nextIncomplete.id}`;
       if (ctaEl) {
         ctaEl.textContent =
-          globalDone > 0
-            ? `Continuar en ${nextIncomplete.num}`
-            : `Comenzar en ${nextIncomplete.num}`;
+          globalDone > 0 ? 'Continuar estudio' : 'Comenzar estudio';
       }
     } else if (globalTotal > 0) {
       if (titleEl) titleEl.textContent = 'Todos los bloques completados';
