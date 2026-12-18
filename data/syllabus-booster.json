@@ -1,0 +1,1506 @@
+{
+  "project": "Syllabus Booster: Arquitectura de Sistemas Distribuidos",
+  "schema_version": "1.0.0",
+  "reference_notebook": "Syllabus Booster: Arquitectura de Sistemas Distribuidos",
+  "governance": {
+    "primary_sources_only": true,
+    "distinguish_standards_vs_drafts": true,
+    "unique_incident_per_module": true,
+    "non_overlapping_module_boundaries": true
+  },
+  "modules": [
+    {
+      "module_id": "M01",
+      "title": "Contratos, Red y Seguridad",
+      "goal": "Diseñar, endurecer y operar contratos de API, transporte moderno (HTTP/2, HTTP/3, TLS 1.3), tiempo real, identidad Zero Trust y protección de borde con idempotencia HTTP bajo fallos reales.",
+      "status": "review",
+      "scope_boundaries": {
+        "in_scope": [
+          "Contratos de API (REST, GraphQL, gRPC) y semántica HTTP vigente (RFC 9110, RFC 10008 QUERY, RFC 9457 Problem Details)",
+          "Pila de red y transporte moderno: DNS (RFC 1034/1035), TLS 1.3 (RFC 8446), HTTP/2 (RFC 9113), HTTP/3 (RFC 9114) y tiempo real (WebSockets, SSE, Long Polling)",
+          "Topologías de borde (API Gateway, BFF) e identidad/seguridad: AuthN vs. AuthZ, JWT (RFC 7519/8725), OAuth 2.0 (RFC 9700), borrador OAuth 2.1, OIDC, mTLS (RFC 8705), DPoP (RFC 9449) y Zero Trust",
+          "Protección de borde/API (rate limiting, load shedding básico, backoff con jitter en clientes HTTP) y contrato HTTP de idempotencia (borrador Idempotency-Key, fingerprinting, bloqueo en vuelo y retención)"
+        ],
+        "out_of_scope": [
+          "Garantías de idempotencia o semántica EOS interna de brokers y logs distribuidos (pertenece a M04)",
+          "Idempotencia end-to-end de negocio, End-to-End Arguments, Transactional Outbox + CDC y consumidores idempotentes (pertenece a M05)",
+          "Ingeniería de resiliencia sistémica a escala, amplificación multiplicativa en cadenas, retry budgets globales, bulkheads, backpressure y fallos metaestables (pertenece a M06)",
+          "Caché HTTP avanzada en CDN, Tiered Caching, Anycast y Web Cache Poisoning (pertenece a M03)"
+        ]
+      },
+      "axes": [
+        {
+          "axis_id": "M01-A1",
+          "title": "Contratos de API y semántica HTTP",
+          "level_1": "Distingue REST, GraphQL y gRPC según caso de uso; aplica métodos seguros e idempotentes, códigos de estado (RFC 9110), método QUERY (RFC 10008) y errores estructurados (RFC 9457).",
+          "level_2": "Evita connection pinning en gRPC/HTTP/2 mediante balanceo L7 o client-side, adopta QUERY frente a cuerpos en GET y gobierna evolución de contratos tipados y federados sin roturas.",
+          "level_3": "Evalúa trade-offs entre contratos binarios multiplexados y simplicidad de inspección/caché HTTP, diseñando federación de APIs (estilo Netflix Studio Edge) sin crear monolitos de borde."
+        },
+        {
+          "axis_id": "M01-A2",
+          "title": "Red, transporte moderno y tiempo real",
+          "level_1": "Explica resolución DNS (RFC 1034/1035), latencia RTT/TCP y HoL blocking, TLS 1.3 (RFC 8446), HTTP/2 (RFC 9113) vs. HTTP/3 sobre QUIC (RFC 9114), y contraste entre WebSocket, SSE y Long Polling.",
+          "level_2": "Optimiza reutilización de conexiones TCP/TLS en proxies, asegura renovación y monitorización independiente de certificados por dominio y previene buffering de intermediarios o tormentas de reconexión.",
+          "level_3": "Diseña transporte y borde resistentes a fallos globales de DNS/BGP y automatización defectuosa, ponderando borde stateless frente a stateful (estilo Slack Flannel) con canales de recuperación out-of-band."
+        },
+        {
+          "axis_id": "M01-A3",
+          "title": "Topologías de borde, identidad y Zero Trust",
+          "level_1": "Separa responsabilidades de API Gateway, Reverse Proxy y BFF; distingue autenticación (OIDC) de autorización delegada (OAuth 2.0 RFC 9700 y borrador OAuth 2.1) bajo principios Zero Trust (NIST SP 800-207).",
+          "level_2": "Implementa validación estricta de JWT (RFC 8725: allowlist de algoritmos por kid, separación JWS/JWE), exige PKCE descartando flujos deprecados y vincula tokens al emisor mediante mTLS (RFC 8705) o DPoP (RFC 9449).",
+          "level_3": "Pondera JWT stateless frente a sesiones con revocación inmediata, evita gateways sobrecargados con lógica de negocio y diseña planos de autorización resistentes a políticas defectuosas replicadas globalmente."
+        },
+        {
+          "axis_id": "M01-A4",
+          "title": "Protección de borde e idempotencia HTTP",
+          "level_1": "Diferencia rate limiting (429), load shedding por prioridad en borde (503), backoff exponencial con jitter en clientes HTTP y el estatus de borrador en evolución de la cabecera Idempotency-Key.",
+          "level_2": "Implementa contratos idempotentes en escrituras HTTP con llave por cliente, fingerprinting de payload (422/409), bloqueo de concurrencia en vuelo (409), puntos de recuperación atómicos y retención finita.",
+          "level_3": "Combina limitadores fail-open con load shedding diferenciado por criticidad y control de reintentos en clientes para contener reflujos y herd effects durante recuperaciones del plano de control."
+        }
+      ],
+      "tradeoff_cards": [
+        {
+          "card_id": "TO-M01-01",
+          "title": "JWT stateless vs. Sesiones respaldadas en servidor",
+          "decision": "Elegir entre tokens JWT autoverificables en el borde o sesiones opacas validadas contra un almacén centralizado.",
+          "options": [
+            "JWT stateless verificado localmente por firma criptográfica (RFC 7519/8725)",
+            "Sesiones opacas o introspección centralizada contra almacén de sesiones"
+          ],
+          "gains": [
+            "Verificación local de baja latencia sin dependencia síncrona de un almacén central en cada petición",
+            "Menor acoplamiento entre servicios de borde durante picos de lectura"
+          ],
+          "costs": [
+            "Se pierde la revocación inmediata simple mientras el token no expire",
+            "Exige endurecer validación (RFC 8725), acortar vida útil y vincular el token al cliente con mTLS (RFC 8705) o DPoP (RFC 9449)"
+          ],
+          "when_to_choose": "Elegir JWT stateless de vida corta con sender-constraining cuando la latencia y desacople de verificación en el borde son críticos; elegir sesiones opacas cuando la revocación instantánea y control estricto de sesión prevalecen."
+        },
+        {
+          "card_id": "TO-M01-02",
+          "title": "gRPC (HTTP/2) vs. REST / GraphQL",
+          "decision": "Seleccionar el protocolo de contrato y serialización entre clientes externos, BFFs y comunicación interna entre servicios.",
+          "options": [
+            "gRPC sobre HTTP/2 con Protobuf",
+            "REST sobre HTTP semántico (RFC 9110/10008/9457) o GraphQL tipado"
+          ],
+          "gains": [
+            "Contratos fuertemente tipados, serialización binaria eficiente, streaming bidireccional y multiplexación HTTP/2",
+            "Menor sobrecarga de CPU/ancho de banda en llamadas internas de alta frecuencia"
+          ],
+          "costs": [
+            "Se pierde la simplicidad de inspección textual, depuración directa y caché HTTP estándar",
+            "El balanceo L4 provoca connection pinning silencioso; obliga a desplegar balanceo L7 consciente de HTTP/2 o client-side"
+          ],
+          "when_to_choose": "Elegir gRPC para comunicación interna de alta densidad o streaming con balanceo L7/client-side resuelto; elegir REST para APIs públicas cacheables e interoperables, o GraphQL federado cuando múltiples clientes consumen grafos heterogéneos."
+        },
+        {
+          "card_id": "TO-M01-03",
+          "title": "Idempotencia estricta en escrituras HTTP vs. Ejecución simple",
+          "decision": "Determinar el nivel de rigor del contrato HTTP de idempotencia en operaciones mutantes (POST/PATCH) con efectos financieros o críticos.",
+          "options": [
+            "Idempotencia estricta (Idempotency-Key, fingerprinting, bloqueo en vuelo y persistencia de respuesta)",
+            "Escrituras simples sin registro de llaves ni detección de concurrencia"
+          ],
+          "gains": [
+            "Protección determinista ante timeouts y reintentos ambiguos de clientes sin duplicar efectos",
+            "Detección inmediata de reutilización indebida de llaves con payloads distintos (422/409)"
+          ],
+          "costs": [
+            "Se pierde simplicidad de implementación en endpoints mutantes",
+            "Exige fingerprinting de parámetros, bloqueo de concurrencia en vuelo (409), persistencia atómica de respuestas y purga programada de retención"
+          ],
+          "when_to_choose": "Exigir idempotencia estricta en cualquier escritura no naturalmente idempotente con impacto económico o irreversible; evitarla solo en mutaciones triviales o naturalmente idempotentes donde el costo de estado no se justifica."
+        }
+      ],
+      "challenges": [
+        {
+          "challenge_id": "CH-M01-PM1",
+          "type": "post-mortem",
+          "title": "Caída global del plano de control y herd effect en recuperación",
+          "scenario": "Un servicio regional de control de autorización y cuotas (estilo Google Cloud Service Control) recibe una actualización automática de políticas con campos en blanco replicada globalmente en segundos. Todos los binarios regionales entran en crash loop devolviendo HTTP 503; el tablero público de estado tarda en informar por depender del mismo plano, y tras mitigar el código, los reinicios simultáneos sin backoff ni jitter saturan la base de datos de políticas.",
+          "incident_id": "INC-GCP-2025-SERVICE-CONTROL",
+          "deliverables": [
+            "Diagnóstico de causa raíz separando el defecto de código latente, la replicación instantánea de datos defectuosos y el acoplamiento del tablero de estado",
+            "Diseño de mitigaciones: staggered data rollout con validación de esquema, política fail-open selectiva en comprobaciones auxiliares y load shedding en borde",
+            "Plan de recuperación sin herd effect incorporando randomized exponential backoff con jitter y desacople out-of-band de telemetría y páginas de estado"
+          ]
+        },
+        {
+          "challenge_id": "CH-M01-ADR1",
+          "type": "adr",
+          "title": "Endpoint de cobros con idempotencia HTTP y comunicación interna gRPC/HTTP2",
+          "scenario": "Tu equipo diseña una API pública de pagos expuesta tras un API Gateway hacia microservicios internos comunicados por gRPC sobre HTTP/2 en Kubernetes. Debes prevenir cobros duplicados ante timeouts de red y evitar desequilibrio de carga cuando los pods de backend autoescalan.",
+          "deliverables": [
+            "Contrato HTTP externo con cabecera Idempotency-Key (etiquetada explícitamente como Internet-Draft en evolución), validación de fingerprint, manejo de concurrencia en vuelo (409 Conflict), errores RFC 9457 y ventana finita de retención",
+            "Arquitectura de balanceo L7 consciente de HTTP/2 (o client-side en gRPC) justificando por qué el balanceo L4 TCP falla por connection pinning",
+            "Matriz de seguridad de borde (OAuth 2.0 RFC 9700, validación JWT RFC 8725, sender-constraining con mTLS/DPoP) y consecuencias operativas aceptadas"
+          ]
+        }
+      ],
+      "incidents": [
+        "INC-META-2021-BGP-DNS",
+        "INC-AWS-2025-DDB-DNS",
+        "INC-GCP-2025-SERVICE-CONTROL",
+        "INC-IPINFO-2025-TLS-EXPIRY"
+      ],
+      "references": [
+        {
+          "id": "RFC-9110",
+          "title": "RFC 9110: HTTP Semantics (STD 97)",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "R. Fielding, M. Nottingham y J. Reschke, Eds. (2022), IETF RFC 9110 (STD 97)",
+          "url": "https://datatracker.ietf.org/doc/rfc9110/"
+        },
+        {
+          "id": "RFC-10008",
+          "title": "RFC 10008: The HTTP QUERY Method",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "IETF HTTP Working Group (httpbis, 2026), RFC 10008 — Norma vigente"
+        },
+        {
+          "id": "RFC-9457",
+          "title": "RFC 9457: Problem Details for HTTP APIs",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "M. Nottingham, E. Wilde y S. Dalal (2023), IETF RFC 9457 (reemplaza a RFC 7807)"
+        },
+        {
+          "id": "RFC-9113",
+          "title": "RFC 9113: HTTP/2",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "M. Thomson y C. Benfield, Eds. (2022), IETF RFC 9113",
+          "url": "https://www.rfc-editor.org/rfc/rfc9113.html"
+        },
+        {
+          "id": "RFC-9114",
+          "title": "RFC 9114: HTTP/3",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "M. Bishop, Ed. (2022), IETF RFC 9114 (complementado por RFC 9204 QPACK)",
+          "url": "https://www.rfc-editor.org/info/rfc9114/"
+        },
+        {
+          "id": "RFC-8446",
+          "title": "RFC 8446: The Transport Layer Security (TLS) Protocol Version 1.3",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "Eric Rescorla (2018), IETF RFC 8446",
+          "url": "https://www.rfc-editor.org/rfc/rfc8446"
+        },
+        {
+          "id": "RFC-7519",
+          "title": "RFC 7519: JSON Web Token (JWT)",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "M. Jones, J. Bradley y N. Sakimura (2015), IETF RFC 7519",
+          "url": "https://www.rfc-editor.org/info/rfc7519/"
+        },
+        {
+          "id": "RFC-8725",
+          "title": "RFC 8725: JSON Web Token Best Current Practices",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "Y. Sheffer, D. Hardt y M. Jones (2020), IETF RFC 8725",
+          "url": "https://www.rfc-editor.org/info/rfc8725/"
+        },
+        {
+          "id": "RFC-9700",
+          "title": "RFC 9700: Best Current Practice for OAuth 2.0 Security (BCP 240)",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "T. Lodderstedt, J. Bradley, A. Labunets y D. Fett (enero 2025), IETF RFC 9700 / BCP 240",
+          "url": "https://www.rfc-editor.org/info/rfc9700/"
+        },
+        {
+          "id": "RFC-9449",
+          "title": "RFC 9449: OAuth 2.0 Demonstrating Proof of Possession (DPoP)",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "D. Fett, B. Campbell, J. Bradley, T. Lodderstedt, M. Jones y D. Waite (2023), IETF RFC 9449 (complementa RFC 8705 mTLS)",
+          "url": "https://datatracker.ietf.org/doc/html/rfc9449"
+        },
+        {
+          "id": "DRAFT-OAUTH-2-1",
+          "title": "The OAuth 2.1 Authorization Framework",
+          "source_type": "ietf-draft",
+          "normative_status": "draft",
+          "citation": "A. Parecki et al. (dic. 2026), IETF Internet-Draft draft-ietf-oauth-v2-1 (en evolución)",
+          "url": "https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/"
+        },
+        {
+          "id": "DRAFT-IDEMPOTENCY-KEY",
+          "title": "The Idempotency-Key HTTP Header Field",
+          "source_type": "ietf-draft",
+          "normative_status": "draft",
+          "citation": "J. Jena, S. Dalal y D. Tishkin (nov. 2026), IETF Internet-Draft draft-ietf-httpapi-idempotency-key-header-09 (en evolución)",
+          "url": "https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/"
+        },
+        {
+          "id": "OIDC-CORE-1-0",
+          "title": "OpenID Connect Core 1.0 (Errata 2)",
+          "source_type": "official-spec",
+          "normative_status": "standard",
+          "citation": "N. Sakimura et al. (2023), OpenID Foundation (ITU-T X.1285 / ISO/IEC 26131)",
+          "url": "https://openid.net/specs/openid-connect-core-1_0-errata2.txt"
+        },
+        {
+          "id": "NIST-SP-800-207",
+          "title": "Zero Trust Architecture (NIST SP 800-207)",
+          "source_type": "official-spec",
+          "normative_status": "standard",
+          "citation": "S. Rose, O. Borchert, S. Mitchell y S. Connelly (2020), NIST SP 800-207",
+          "url": "https://www.nist.gov/publications/zero-trust-architecture-0"
+        }
+      ]
+    },
+    {
+      "module_id": "M02",
+      "title": "Persistencia y Concurrencia",
+      "goal": "Seleccionar motores de almacenamiento, diseñar índices y claves sin degradación, dominar aislamiento ACID/MVCC y escalar bases de datos con sharding, réplicas y connection pools dimensionados cuantitativamente.",
+      "status": "review",
+      "scope_boundaries": {
+        "in_scope": [
+          "Paradigmas SQL vs. NoSQL/NewSQL, motores físicos B-Tree vs. LSM-Tree, Conjetura RUM y normalización vs. desnormalización",
+          "Índices, optimizador CBO, claves UUIDv7 (RFC 9562), paginación offset vs. cursor/keyset y problema N+1 en ORMs",
+          "Transacciones ACID, anomalías de aislamiento, Snapshot Isolation (SI), Serializable Snapshot Isolation (SSI), bloqueo optimista vs. pesimista y patologías MVCC (autovacuum, XID wraparound, MultiXact, subtransacciones)",
+          "Sharding horizontal, read replicas asíncronas, replication lag, garantías de sesión y dimensionamiento de connection pools mediante Ley de Little y Universal Scalability Law (USL) aplicadas a contención en BD"
+        ],
+        "out_of_scope": [
+          "Ley de Amdahl, USL general de clústeres, balanceo L4/L7, CAP/PACELC, consenso Raft/Paxos, relojes y brokers de mensajería (pertenece a M04)",
+          "Patrones de caché distribuida L1/L2, políticas de desalojo y prevención de cache stampede en caché (pertenece a M03)",
+          "Transactional Outbox + CDC operativo, Sagas, CQRS/Event Sourcing y fencing tokens distribuidos (pertenece a M05)"
+        ]
+      },
+      "axes": [
+        {
+          "axis_id": "M02-A1",
+          "title": "Motores de almacenamiento, Conjetura RUM y modelado",
+          "level_1": "Contrasta SQL, NoSQL y NewSQL con criterios empíricos; explica la mecánica física de B-Tree frente a LSM-Tree (MemTable, SSTables, compactación, Bloom filters, tombstones), la Conjetura RUM y normalización 1NF–3NF.",
+          "level_2": "Evalúa amplificación de escritura en heap con puntero ctid (PostgreSQL) frente a índice agrupado (MySQL InnoDB) y gestiona compactación, tombstones, memoria de Bloom filters y Direct I/O en motores LSM.",
+          "level_3": "Justifica decisiones de motor o migración alineando el perfil de carga real al triángulo Read/Update/Memory (estilo Meta MyRocks), ponderando compresión y desgaste flash frente a backward scans y reingeniería."
+        },
+        {
+          "axis_id": "M02-A2",
+          "title": "Índices, claves, optimizador CBO y patrones de acceso",
+          "level_1": "Explica el optimizador basado en costos (CBO), localidad en hojas B-Tree, UUIDv7 (RFC 9562) frente a UUIDv4, paginación offset vs. cursor/keyset y el origen del problema N+1 por Lazy Load.",
+          "level_2": "Reemplaza claves aleatorias por UUIDv7 para preservar inserciones secuenciales sin fragmentación, implementa paginación por cursor/keyset estable bajo escrituras concurrentes y elimina N+1 en ORMs.",
+          "level_3": "Equilibra cobertura de índices de lectura frente a amplificación de UPDATE en tablas muy escritas, utilizando índices parciales/de cobertura y estadísticas precisas para evitar planes subóptimos del CBO."
+        },
+        {
+          "axis_id": "M02-A3",
+          "title": "Transacciones ACID, aislamiento, MVCC y control de concurrencia",
+          "level_1": "Define ACID y recuperación undo/redo, anomalías (dirty read, non-repeatable read, phantom, lost update, write skew), diferencias entre SI y SSI, MVCC y bloqueo optimista frente a pesimista.",
+          "level_2": "Distingue REPEATABLE READ en PostgreSQL (SI) vs. MySQL InnoDB (gap/next-key locks), implementa reintentos obligatorios sobre SSI (SERIALIZABLE) y mitiga XID wraparound, MultiXact en FKs calientes y subtransacciones.",
+          "level_3": "Elige aislamiento y control de concurrencia según tasa de contención e invariantes multi-fila, tratando el mantenimiento MVCC (autovacuum y edad de XIDs) como restricción de primer orden de la capacidad de escritura."
+        },
+        {
+          "axis_id": "M02-A4",
+          "title": "Sharding, read replicas, garantías de sesión y connection pooling",
+          "level_1": "Explica estrategias de sharding, read replicas asíncronas, las cuatro garantías de sesión ante replication lag (Read Your Writes, Monotonic Reads, Writes Follow Reads, Monotonic Writes), Ley de Little y USL.",
+          "level_2": "Evita scatter queries sin clave de shard ocultas tras cachés, enruta lecturas críticas según garantía de sesión, dimensiona connection pools ajustados y saca todo I/O externo o slow lookup fuera de transacciones.",
+          "level_3": "Diseña arquitecturas particionadas resistentes a hot partitions (estilos Slack/Vitess y Discord/ScyllaDB+Rust) y planes de contención ante fallos metaestables, replication lag de decaimiento no lineal y escalabilidad retrógrada."
+        }
+      ],
+      "tradeoff_cards": [
+        {
+          "card_id": "TO-M02-01",
+          "title": "B-Tree vs. LSM-Tree (Conjetura RUM)",
+          "decision": "Elegir motor de almacenamiento basado en B-Tree (actualización in-place) o LSM-Tree (append-only con compactación) según el perfil de lectura, escritura y espacio.",
+          "options": [
+            "Motor B-Tree / B+Tree (p. ej. InnoDB, PostgreSQL heap + B-Tree)",
+            "Motor LSM-Tree (p. ej. RocksDB / MyRocks, Cassandra / ScyllaDB)"
+          ],
+          "gains": [
+            "B-Tree ofrece lecturas puntuales y rangos predecibles con actualización in-place sin compactación en segundo plano",
+            "LSM-Tree maximiza escrituras secuenciales y compresión reduciendo amplificación de espacio y desgaste en flash"
+          ],
+          "costs": [
+            "B-Tree sufre escrituras aleatorias costosas, fragmentación de páginas y mayor consumo físico de almacenamiento",
+            "LSM-Tree introduce amplificación de lectura/compactación, acumulación de tombstones, consumo de DRAM en Bloom filters y backward scans más lentos"
+          ],
+          "when_to_choose": "Elegir B-Tree para cargas OLTP balanceadas con rangos/lecturas predecibles; elegir LSM-Tree cuando el volumen de escritura y el costo/desgaste de almacenamiento flash dominan y se puede operar compactación y Bloom filters."
+        },
+        {
+          "card_id": "TO-M02-02",
+          "title": "Read Replicas asíncronas vs. Lecturas en primario / consistencia fuerte",
+          "decision": "Escalar capacidad de lectura mediante réplicas asíncronas frente a absorber lecturas en el primario o quórum síncrono.",
+          "options": [
+            "Read Replicas asíncronas con enrutamiento por garantía de sesión",
+            "Lecturas directas en primario o consistencia fuerte síncrona"
+          ],
+          "gains": [
+            "Incrementa la capacidad agregada de lectura y descarga CPU/I/O del nodo primario",
+            "Aísla consultas analíticas o tolerantes a desfase del camino crítico de escritura"
+          ],
+          "costs": [
+            "Se pierde frescura garantizada: aparece replication lag y anomalías como violación de Read Your Writes o Monotonic Reads",
+            "Requiere lógica de enrutamiento consciente de sesión y margen operativo ante recuperación no lineal del lag bajo carga de escritura"
+          ],
+          "when_to_choose": "Usar read replicas asíncronas para tráfico de lectura tolerante a eventualidad con enrutamiento explícito al primario en flujos post-escritura; mantener lecturas en primario cuando el invariante de negocio no tolera lag."
+        },
+        {
+          "card_id": "TO-M02-03",
+          "title": "Connection Pool ajustado vs. Pool amplio",
+          "decision": "Dimensionar el número de conexiones concurrentes hacia la base de datos frente a picos de peticiones de aplicación.",
+          "options": [
+            "Connection Pool ajustado al paralelismo efectivo de CPU/I/O de la BD (zona sana USL)",
+            "Connection Pool amplio escalado proporcionalmente al número de hilos/pods cliente"
+          ],
+          "gains": [
+            "Un pool ajustado minimiza context switching, contención de locks y latencia de cola (evidencia empírica: caídas de ~100 ms a ~2 ms)",
+            "Mantiene la base de datos en la región de rendimiento positivo de la USL"
+          ],
+          "costs": [
+            "Reduce el colchón aparente ante picos si la aplicación no encola en memoria ni aplica rechazo rápido (backpressure)",
+            "Exige disciplina estricta: transacciones breves sin llamadas HTTP externas ni slow lookups reteniendo la conexión"
+          ],
+          "when_to_choose": "Dimensionar siempre pools ajustados al hardware efectivo de la BD y controlar concurrencia mediante cola acotada en el pooler, moviendo todo I/O externo fuera de la transacción."
+        }
+      ],
+      "challenges": [
+        {
+          "challenge_id": "CH-M02-PM2",
+          "type": "post-mortem",
+          "title": "Caída de caché, scatter queries en Vitess y colapso metaestable",
+          "scenario": "Durante un despliegue rutinario en horario pico, reinicios rápidos en nodos de caché desploman el hit rate. Al reintentar el arranque, los clientes consultan membresías de grupos en un keyspace particionado por user_id pero filtrado por channel_id, provocando scatter queries contra todos los shards. Incluso tras detener el despliegue causante, el sistema permanece colapsado por timeouts y reintentos que impiden rellenar la caché.",
+          "incident_id": "INC-SLACK-2022-VITESS-SCATTER",
+          "deliverables": [
+            "Análisis causal de cómo el alto hit rate ocultó consultas scatter-gather sin clave de shard y por qué se consolidó un fallo metaestable autosostenido",
+            "Plan inmediato de recuperación: throttling diferenciado del tráfico de arranque, consultas incrementales y derivación controlada a read replicas tolerantes a desfase",
+            "Rediseño estructural de la clave de particionamiento (alineación por channel_id) y guardas en CI/proxy para bloquear scatter queries en rutas críticas"
+          ]
+        },
+        {
+          "challenge_id": "CH-M02-ADR2",
+          "type": "adr",
+          "title": "Connection pool, claves UUIDv7, paginación y control de aislamiento",
+          "scenario": "Un servicio OLTP sobre PostgreSQL experimenta picos de latencia por agotamiento de conexiones durante consultas lentas dentro de escrituras, fragmentación de índices con UUIDv4, degradación al paginar historiales profundos con OFFSET y condiciones de carrera de write skew en asignaciones concurrentes.",
+          "deliverables": [
+            "Cálculo y políticas de dimensionamiento del connection pool bajo Ley de Little y USL, separando todo slow lookup e I/O externo fuera de la transacción",
+            "Decisión de migración a UUIDv7 (RFC 9562) y paginación por cursor/keyset frente a OFFSET, detallando impacto en hojas B-Tree y consistencia bajo inserciones",
+            "Elección entre SSI (SERIALIZABLE con reintentos) y bloqueo explícito para erradicar write skew, más estrategia de enrutamiento de read replicas respetando Read Your Writes y Monotonic Reads"
+          ]
+        }
+      ],
+      "incidents": [
+        "INC-GITHUB-2026-CONN-POOL",
+        "INC-SLACK-2022-VITESS-SCATTER",
+        "INC-SENTRY-PG-XID-WRAPAROUND"
+      ],
+      "references": [
+        {
+          "id": "RFC-9562",
+          "title": "RFC 9562: Universally Unique IDentifiers (UUIDs)",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "K. Davis, B. Peabody y P. Leach (2024), IETF RFC 9562 (obsoleta a RFC 4122; estandariza UUIDv7)",
+          "url": "https://www.rfc-editor.org/info/rfc9562/"
+        },
+        {
+          "id": "STONEBRAKER-PAVLO-2024",
+          "title": "What Goes Around Comes Around... And Around...",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Michael Stonebraker y Andrew Pavlo (2024), ACM SIGMOD Record, Vol. 53, No. 2",
+          "url": "https://db.cs.cmu.edu/papers/2024/whatgoesaround-sigmodrec2024.pdf"
+        },
+        {
+          "id": "DDIA-2ED",
+          "title": "Designing Data-Intensive Applications (2.ª ed.)",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Martin Kleppmann y Chris Riccomini (2026), O'Reilly Media — Caps. 1, 3, 4, 6, 7 y 8",
+          "url": "https://www.oreilly.com/library/view/designing-data-intensive-applications/9781098119058/"
+        },
+        {
+          "id": "PETROV-DB-INTERNALS",
+          "title": "Database Internals",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Alex Petrov (2019), O'Reilly Media — Caps. 2–5 y 7",
+          "url": "https://www.oreilly.com/library/view/database-internals/9781492040330/ch02.html"
+        },
+        {
+          "id": "RUM-CONJECTURE-2016",
+          "title": "Designing Access Methods: The RUM Conjecture",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "M. Athanassoulis, S. Idreos et al. (2016), EDBT",
+          "url": "https://openproceedings.org/2016/conf/edbt/paper-12.pdf"
+        },
+        {
+          "id": "SELINGER-1979-CBO",
+          "title": "Access Path Selection in a Relational Database Management System",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "P. G. Selinger et al. (1979), ACM SIGMOD",
+          "url": "https://research.ibm.com/publications/access-path-selection-in-a-relational-database-management-system"
+        },
+        {
+          "id": "ONEIL-1996-LSM",
+          "title": "The Log-Structured Merge-Tree (LSM-Tree)",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "P. O'Neil, E. Cheng, D. Gawlick y E. O'Neil (1996), Acta Informatica",
+          "url": "https://www.researchgate.net/publication/226763355_The_log-structured_merge-tree_LSM-tree"
+        },
+        {
+          "id": "BERENSON-1995-ANSI",
+          "title": "A Critique of ANSI SQL Isolation Levels",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "H. Berenson, P. Bernstein, J. Gray, J. Melton, E. O'Neil y P. O'Neil (1995), ACM SIGMOD",
+          "url": "https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/tr-95-51.pdf"
+        },
+        {
+          "id": "ADYA-2000-ISOLATION",
+          "title": "Generalized Isolation Level Definitions",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "A. Adya, B. Liskov y P. O'Neil (2000), IEEE ICDE",
+          "url": "https://www.cs.cmu.edu/~15721-f24/papers/Generalized_Isolation_Levels_Definitions.pdf"
+        },
+        {
+          "id": "PORTS-GRITTNER-2012-SSI",
+          "title": "Serializable Snapshot Isolation in PostgreSQL",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "D. R. K. Ports y K. Grittner (2012), PVLDB",
+          "url": "https://drkp.net/papers/ssi-vldb12.pdf"
+        },
+        {
+          "id": "TERRY-1994-SESSION",
+          "title": "Session Guarantees for Weakly Consistent Replicated Data",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "D. B. Terry, A. J. Demers et al. (1994), IEEE PDIS",
+          "url": "https://www.cs.cornell.edu/courses/cs734/2000FA/cached%20papers/SessionGuaranteesPDIS_1.html"
+        },
+        {
+          "id": "KUNG-ROBINSON-1981-OCC",
+          "title": "On Optimistic Methods for Concurrency Control",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "H. T. Kung y J. T. Robinson (1981), ACM TODS (complementa Gray et al., 1976, Granularity of Locks)",
+          "url": "https://www.eecs.harvard.edu/~htk/publication/1981-tods-kung-robinson.pdf"
+        },
+        {
+          "id": "GUNTHER-USL",
+          "title": "Guerrilla Capacity Planning (Cap. 6: Universal Scalability Law)",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Neil J. Gunther (1993/2007), Springer (complementado por Little 1961 y HikariCP About Pool Sizing)",
+          "url": "https://www.perfdynamics.com/Manifesto/USLscalability.pdf"
+        },
+        {
+          "id": "MATSUNOBU-2020-MYROCKS",
+          "title": "MyRocks: LSM-Tree Database Storage Engine Serving Facebook's Social Graph",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Yoshinori Matsunobu, Siying Dong y Herman Lee (ago. 2020), PVLDB, Vol. 13, No. 12, pp. 3217–3230",
+          "url": "https://www.vldb.org/pvldb/vol13/p3217-matsunobu.pdf"
+        }
+      ]
+    },
+    {
+      "module_id": "M03",
+      "title": "Caché y Performance",
+      "goal": "Arquitectar jerarquías de caché en memoria, híbridas RAM+SSD y en el borde CDN/Anycast, eligiendo políticas modernas de admisión/desalojo y blindando los sistemas contra stampede, poisoning y fallos metaestables.",
+      "status": "review",
+      "scope_boundaries": {
+        "in_scope": [
+          "Jerarquías de caché (in-process L1, distribuida L2, híbrida RAM+NVMe SSD) y patrones Cache-Aside, Read/Write-Through y Write-Back",
+          "Políticas de desalojo y admisión: TTL, LRU/LFU, ARC, W-TinyLFU y S3-FIFO",
+          "Patologías y mitigaciones de caché: Cache Stampede, Penetration y Avalanche; XFetch, leases, request coalescing, Bloom filters, negative caching y cache warming",
+          "Caché HTTP y borde: RFC 9111 (STD 98), RFC 5861 (stale-while-revalidate/stale-if-error), RFC 9213 (CDN-Cache-Control), Web Cache Poisoning, CDN, Tiered Caching e IP Anycast (RFC 4786, RFC 7094)"
+        ],
+        "out_of_scope": [
+          "B-Tree/LSM-Tree, buffer pools internos de motores SQL/NoSQL y sharding de bases de datos (pertenece a M02)",
+          "Consistent Hashing con Bounded Loads como teoría general de balanceo L4/L7 y consenso distribuido (pertenece a M04)",
+          "Ingeniería global de resiliencia multi-capa, retry budgets, observabilidad OTel y DR multi-región (pertenece a M06)"
+        ]
+      },
+      "axes": [
+        {
+          "axis_id": "M03-A1",
+          "title": "Jerarquías de caché y patrones de lectura/escritura",
+          "level_1": "Distingue niveles de jerarquía (in-process L1, distribuida L2, híbrida RAM+Flash) y selecciona entre Cache-Aside, Read-Through, Write-Through y Write-Back según perfil de consistencia y latencia.",
+          "level_2": "Implementa invalidación segura mediante DELETE e invalidación por CDC/binlogs evitando carreras de SET concurrente; coordina leases o timestamps estrictamente monotónicos y gestiona tombstones.",
+          "level_3": "Argumenta consistencia eventual frente a latencia de lectura/escritura (Memcache look-aside vs. TAO read/write-through; relleno desde líder vs. seguidor Raft en CacheFront) y riesgo de pérdida en Write-Back."
+        },
+        {
+          "axis_id": "M03-A2",
+          "title": "Políticas de admisión, desalojo y escalabilidad en memoria",
+          "level_1": "Explica TTL, LRU frente a LFU, localidad temporal/espacial y el impacto de one-hit wonders (72%–78% en trazas reales) y escaneos secuenciales sobre el hit ratio.",
+          "level_2": "Selecciona algoritmos modernos de admisión y desalojo (ARC con listas fantasma, W-TinyLFU con sketches y envejecimiento, S3-FIFO con contadores atómicos de 2 bits) evitando contención de locks de LRU multinúcleo.",
+          "level_3": "Evalúa arquitecturas RAM pura frente a híbridas RAM+NVMe SSD (estilo Netflix EVCache extstore / CacheLib) equilibrando latencia de lectura, costo de memoria y validación bajo distribuciones heavy-tailed."
+        },
+        {
+          "axis_id": "M03-A3",
+          "title": "Patologías de caché y prevención de fallos metaestables",
+          "level_1": "Diferencia Cache Stampede (thundering herd), Cache Penetration y Cache Avalanche, así como el mecanismo por el cual una caché look-aside induce un fallo metaestable en el origen.",
+          "level_2": "Aplica XFetch (expiración temprana probabilística), leases y request coalescing contra stampede; Bloom filters y negative caching con TTL corto contra penetration; nunca borra caché ante errores de BD.",
+          "level_3": "Diseña operación en frío y recuperación segura eliminando el fallback irrestricto a base de datos, incorporando pools de absorción (Gutter), load shedding, flotas de Cache Warming y pruebas sin caché."
+        },
+        {
+          "axis_id": "M03-A4",
+          "title": "Caché HTTP, CDN, Tiered Caching, Anycast y seguridad en el borde",
+          "level_1": "Domina RFC 9111 (cachés privadas vs. compartidas, max-age, s-maxage, ETag, Vary), RFC 5861 (stale-while-revalidate, stale-if-error), RFC 9213 (CDN-Cache-Control) e IP Anycast (RFC 4786, RFC 7094).",
+          "level_2": "Previene Web Cache Poisoning (unkeyed inputs, normalización de claves, uso acotado de Vary) y fugas de respuestas autenticadas (private, no-store), asegurando coherencia de ETag en cachés jerárquicas.",
+          "level_3": "Diseña Smart y Regional Tiered Caching equilibrando latencia en frío contra QPS y egress al origen, acotando el radio de explosión en redes Anycast y planos de control globales mediante despliegues por cohortes."
+        }
+      ],
+      "tradeoff_cards": [
+        {
+          "card_id": "TO-M03-01",
+          "title": "Cache-Aside vs. Read/Write-Through",
+          "decision": "Definir si la aplicación gestiona explícitamente la población e invalidación de caché o delega lectura/escritura en una capa de caché integrada.",
+          "options": [
+            "Cache-Aside (look-aside gestionado por aplicación o proxy)",
+            "Read-Through / Write-Through integrado delante del almacén persistente"
+          ],
+          "gains": [
+            "Cache-Aside da control explícito por caso de uso y tolera fallos de caché degradando selectivamente",
+            "Read/Write-Through centraliza la ruta de datos reduciendo inconsistencias triviales entre lectores y escritores"
+          ],
+          "costs": [
+            "Cache-Aside pierde consistencia automática en escritura y expone stale sets y carreras sin leases, CDC o timestamps monotónicos",
+            "Read/Write-Through acopla disponibilidad y latencia de escritura al servicio de caché y exige infraestructura especializada (estilo TAO)"
+          ],
+          "when_to_choose": "Elegir Cache-Aside con invalidación por DELETE + leases/CDC para arquitecturas heterogéneas; elegir Read/Write-Through cuando una capa unificada absorbe lecturas y escrituras masivas con contrato común."
+        },
+        {
+          "card_id": "TO-M03-02",
+          "title": "TTL determinista vs. XFetch / Leases",
+          "decision": "Elegir cómo renovar claves calientes (hot keys) al expirar bajo alta concurrencia de lectura.",
+          "options": [
+            "TTL fijo determinista sin coordinación",
+            "Expiración temprana probabilística (XFetch) o coordinación mediante leases y coalescencia"
+          ],
+          "gains": [
+            "El TTL determinista maximiza la simplicidad de configuración y comprensión operativa",
+            "XFetch y leases suavizan la carga eliminando estampidas simultáneas al origen (Memcache redujo picos de 17,000 a 1,300 QPS)"
+          ],
+          "costs": [
+            "El TTL fijo expone el origen a cache stampede y avalanchas sincronizadas en claves calientes",
+            "XFetch requiere calibrar delta/beta por costo de cómputo; leases exige soporte en servidor de caché o proxies de coalescencia"
+          ],
+          "when_to_choose": "Usar TTL determinista con jitter ligero solo en claves frías o de bajo costo; adoptar XFetch o leases/coalescencia en cualquier clave caliente cuyo recálculo pueda saturar el origen."
+        },
+        {
+          "card_id": "TO-M03-03",
+          "title": "Tiered Caching / CDN en borde vs. Origen directo",
+          "decision": "Interponer una jerarquía CDN de múltiples niveles (lower-tier / regional / upper-tier) frente a servir directamente desde el origen o PoPs planos.",
+          "options": [
+            "CDN con Tiered Caching (Smart / Regional Tiered Cache) y RFC 9213/5861",
+            "Acceso directo al origen o PoPs planos independientes"
+          ],
+          "gains": [
+            "Reduce drásticamente la latencia percibida, las QPS de relleno y los costos de egress en origen",
+            "Absorbe picos globales aislando el origen mediante revalidación consolidada en upper-tier"
+          ],
+          "costs": [
+            "Complejiza la invalidación global y añade saltos inter-PoP en primeros misses fríos",
+            "Amplifica errores de higiene de claves, cache poisoning o bugs de ETag (304 Not Modified congelando versiones obsoletas)"
+          ],
+          "when_to_choose": "Elegir Tiered Caching para contenido cacheable distribuido globalmente con origen costoso o sensible a QPS; evitar cachear en borde rutas personalizadas o autenticadas sin aislamiento estricto de claves."
+        }
+      ],
+      "challenges": [
+        {
+          "challenge_id": "CH-M03-PM3",
+          "type": "post-mortem",
+          "title": "Cache stampede de configuración y bucle metaestable",
+          "scenario": "Un valor global de configuración se corrompe en el almacén persistente. Un sistema automatizado detecta el dato inválido en caché, lo borra y reconsulta la base de datos a cientos de miles de QPS; cuando la BD se satura y responde errores, el cliente interpreta el error como dato inválido y vuelve a borrar la caché en bucle, sosteniendo la caída incluso después de corregir el dato en BD.",
+          "incident_id": "INC-META-2010-CACHE-STAMPEDE",
+          "deliverables": [
+            "Explicación del ciclo de retroalimentación positiva que convirtió una falla puntual de configuración en un fallo metaestable autosostenido",
+            "Rediseño del cliente de caché prohibiendo tratar errores de red/BD como datos inválidos, incorporando stale-if-error (RFC 5861), leases/XFetch y coalescencia",
+            "Estrategia de prevención de Cache Penetration (Bloom filters/negative caching) e higiene de caché HTTP/CDN (RFC 9111/9213) para evitar fugas y poisoning"
+          ]
+        },
+        {
+          "challenge_id": "CH-M03-ADR3",
+          "type": "adr",
+          "title": "Arquitectura de caché multinivel (L1/L2/CDN) y política de desalojo",
+          "scenario": "Debes diseñar la estrategia de caché para una plataforma con distribución heavy-tailed (alta proporción de one-hit wonders), consultas sobre claves inexistentes, un dataset que excede la RAM rentable en una sola región y tráfico global servido por CDN.",
+          "deliverables": [
+            "Selección justificada del patrón (Cache-Aside + CDC/timestamps monotónicos vs. Read/Write-Through) y topología multinivel (L1, L2 híbrida RAM+NVMe SSD y Tiered CDN)",
+            "Comparativa fundamentada entre LRU tradicional y políticas modernas (ARC, W-TinyLFU, S3-FIFO) frente a one-hit wonders, escaneos secuenciales y contención de locks",
+            "Plan de Cache Warming desacoplado, políticas de memoria/latencia y pruebas periódicas bajo carga heavy-tailed y sin caché"
+          ]
+        }
+      ],
+      "incidents": [
+        "INC-META-2010-CACHE-STAMPEDE",
+        "INC-STEAM-2015-CACHE-LEAK",
+        "INC-FASTLY-2021-CONFIG-OUTAGE",
+        "INC-CLOUDFLARE-2022-ANYCAST-BGP"
+      ],
+      "references": [
+        {
+          "id": "RFC-9111",
+          "title": "RFC 9111: HTTP Caching (STD 98)",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "R. Fielding, M. Nottingham y J. Reschke (2022), IETF RFC 9111 (STD 98)",
+          "url": "https://www.rfc-editor.org/info/rfc9111/"
+        },
+        {
+          "id": "RFC-5861",
+          "title": "RFC 5861: HTTP Cache-Control Extensions for Stale Content",
+          "source_type": "rfc",
+          "normative_status": "informational",
+          "citation": "M. Nottingham (2010), IETF RFC 5861 (stale-while-revalidate, stale-if-error)",
+          "url": "https://www.rfc-editor.org/rfc/rfc5861"
+        },
+        {
+          "id": "RFC-9213",
+          "title": "RFC 9213: Targeted HTTP Cache Control",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "S. Ludin, M. Nottingham y Y. Wu (2022), IETF RFC 9213 (CDN-Cache-Control)",
+          "url": "https://www.rfc-editor.org/info/rfc9213/"
+        },
+        {
+          "id": "RFC-4786",
+          "title": "RFC 4786: Operation of Anycast Services (BCP 126)",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "J. Abley y K. Lindqvist (2006), IETF RFC 4786 (BCP 126)",
+          "url": "https://rfc.dk/rfc4786/"
+        },
+        {
+          "id": "RFC-7094",
+          "title": "RFC 7094: Architectural Considerations of IP Anycast",
+          "source_type": "rfc",
+          "normative_status": "informational",
+          "citation": "D. McPherson, D. Oran, D. Thaler y E. Osterweil (2014), IETF RFC 7094",
+          "url": "https://www.rfc-editor.org/info/rfc7094/"
+        },
+        {
+          "id": "NISHTALA-2013-MEMCACHE",
+          "title": "Scaling Memcache at Facebook",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Rajesh Nishtala et al. (2013), USENIX NSDI '13, pp. 385–398",
+          "url": "https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala"
+        },
+        {
+          "id": "BRONSON-2013-TAO",
+          "title": "TAO: Facebook's Distributed Data Store for the Social Graph",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Nathan Bronson et al. (2013), USENIX ATC '13, pp. 49–60",
+          "url": "https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson"
+        },
+        {
+          "id": "MEGIDDO-2003-ARC",
+          "title": "ARC: A Self-Tuning, Low Overhead Replacement Cache",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Nimrod Megiddo y Dharmendra S. Modha (2003), USENIX FAST '03",
+          "url": "https://www.usenix.org/conference/fast-03/arc-self-tuning-low-overhead-replacement-cache"
+        },
+        {
+          "id": "EINZIGER-2017-WTINYLFU",
+          "title": "TinyLFU: A Highly Efficient Cache Admission Policy",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Gil Einziger, Roy Friedman y Ben Manes (2017), ACM TOS, Vol. 13, n.º 4",
+          "url": "https://arxiv.org/abs/1512.00727"
+        },
+        {
+          "id": "YANG-2023-S3FIFO",
+          "title": "FIFO Queues are All You Need for Cache Eviction (S3-FIFO)",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Juncheng Yang, Yazhuo Zhang, Ziyue Qiu, Yao Yue y Rashmi Vinayak (2023), ACM SOSP '23",
+          "url": "https://www.cs.cmu.edu/~rvinayak/papers/s3-fifo-sosp-2023-fifo-queues-are-all-you-need-for-cache-eviction.pdf"
+        },
+        {
+          "id": "VATTANI-2015-XFETCH",
+          "title": "Optimal Probabilistic Cache Stampede Prevention (XFetch)",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Andrea Vattani, Flavio Chierichetti y Keegan Lowenstein (2015), PVLDB, Vol. 8, n.º 8, pp. 886–897",
+          "url": "https://cseweb.ucsd.edu/~avattani/papers/cache_stampede.pdf"
+        },
+        {
+          "id": "BLOOM-1970",
+          "title": "Space/Time Trade-offs in Hash Coding with Allowable Errors",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Burton H. Bloom (1970), Communications of the ACM, Vol. 13, n.º 7, pp. 422–426",
+          "url": "https://crystal.uta.edu/~mcguigan/cse6350/papers/Bloom.pdf"
+        },
+        {
+          "id": "BRONSON-2021-METASTABLE",
+          "title": "Metastable Failures in Distributed Systems",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "N. Bronson et al. (2021), ACM HotOS '21",
+          "url": "https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf"
+        },
+        {
+          "id": "KETTLE-CACHE-POISONING",
+          "title": "Practical Web Cache Poisoning",
+          "source_type": "engineering-blog",
+          "normative_status": "non-normative",
+          "citation": "James Kettle, PortSwigger Research (Black Hat USA '18, 2018–2020)",
+          "url": "https://portswigger.net/research/practical-web-cache-poisoning"
+        }
+      ]
+    },
+    {
+      "module_id": "M04",
+      "title": "Sistemas Distribuidos, Teoría y Mensajería",
+      "goal": "Dominar la escalabilidad cuantitativa (Amdahl y USL), balanceo L4/L7 moderno, mensajería y event streaming (Kafka/KRaft vs. brokers), modelos de consistencia (CAP/PACELC), consenso (FLP/Paxos/Raft) y gestión del tiempo en sistemas distribuidos.",
+      "status": "review",
+      "scope_boundaries": {
+        "in_scope": [
+          "Balanceo de carga L4/L7 (ECMP, DSR, Maglev, Katran eBPF/XDP), Power of Two Choices, Consistent Hashing con Bounded Loads y subsetting determinista",
+          "Escalado vertical vs. horizontal mediante Ley de Amdahl y Universal Scalability Law (USL) aplicadas a arquitectura de clústeres",
+          "Comunicación síncrona vs. asíncrona, message brokers tradicionales (RabbitMQ Quorum Queues, SQS) vs. event streaming (Kafka, KRaft/KIP-500, límites de EOS interno del broker)",
+          "Teoría de consistencia y consenso: CAP, PACELC, linearizability, garantías de sesión/eventualidad, FLP, Paxos, Raft y relojes (lógicos de Lamport, físicos NTP/PTP, HLC, TrueTime y clock skew/leap seconds)"
+        ],
+        "out_of_scope": [
+          "Ley de Little y USL aplicadas específicamente a connection pools y contención de motores de BD (pertenece a M02)",
+          "Idempotencia end-to-end de negocio, Transactional Outbox + CDC, Sagas y fencing tokens aplicados a flujos de aplicación (pertenece a M05)",
+          "Contrato HTTP de idempotencia y protección de borde API (pertenece a M01)",
+          "Resiliencia sistémica multi-capa, retry budgets, load shedding global, observabilidad OTel y DR multi-región (pertenece a M06)"
+        ]
+      },
+      "axes": [
+        {
+          "axis_id": "M04-A1",
+          "title": "Escalabilidad cuantitativa y balanceo de carga (L4/L7)",
+          "level_1": "Contrasta escalado vertical vs. horizontal con la Ley de Amdahl (fracción serial) y la Universal Scalability Law (costo cuadrático de coherencia y escalabilidad retrógrada), y distingue balanceo DNS, L4 (ECMP, DSR, Maglev) y L7.",
+          "level_2": "Aplica Power of Two Choices (P2C), Consistent Hashing con nodos virtuales y Bounded Loads contra hot keys (evitando cascaded overflow), junto con subsetting determinista para eliminar conexiones N x M.",
+          "level_3": "Evalúa diseños de balanceo L4 en software (Maglev y Katran eBPF/XDP con restricciones DSR/MTU/MSS) y decide cuándo priorizar shared-nothing o escalado vertical antes de distribuir estado mutable."
+        },
+        {
+          "axis_id": "M04-A2",
+          "title": "Comunicación asíncrona, message brokers y event streaming",
+          "level_1": "Diferencia invocación síncrona frente a mensajería asíncrona y selecciona entre message brokers tradicionales (RabbitMQ, SQS) y logs distribuidos de event streaming (Apache Kafka).",
+          "level_2": "Configura garantías de entrega y durabilidad (Quorum Queues sobre Raft y publisher confirms en RabbitMQ; particionamiento, consumer groups, KRaft/KIP-500 y límites reales del protocolo EOS en Kafka sin auto-commit ingenuo).",
+          "level_3": "Evalúa compromisos entre throughput secuencial, replay multi-consumidor, orden intraparticón, rebalanceo y retención, contrastando hallazgos empíricos de auditorías Jepsen (Redpanda y Bufstream/Kafka)."
+        },
+        {
+          "axis_id": "M04-A3",
+          "title": "Modelos de consistencia, CAP/PACELC y consenso distribuido",
+          "level_1": "Formula con rigor CAP (Gilbert & Lynch), PACELC (Abadi/Golab), linearizability (Herlihy & Wing) frente a consistencia eventual y de sesión, imposibilidad FLP y los principios de Paxos y Raft.",
+          "level_2": "Desmonta la falacia de que R + W > N implica linearizabilidad bajo lecturas concurrentes o sloppy quorums, y explica por qué consenso en un orquestador (Raft) no impide split-brain de datos en replicación asíncrona sin fencing.",
+          "level_3": "Selecciona el punto operativo en PACELC (PC/EC vs. PA/EL) según requisitos de latencia en régimen normal y comportamiento ante particiones, impidiendo promociones inter-regionales incompatibles con la latencia de aplicación."
+        },
+        {
+          "axis_id": "M04-A4",
+          "title": "Tiempo físico, relojes lógicos, HLC, TrueTime y clock skew",
+          "level_1": "Explica deriva de relojes físicos NTPv4 (RFC 5905) y PTP (IEEE 1588), leap seconds, diferencia entre reloj de pared (CLOCK_REALTIME) y reloj monotónico (CLOCK_MONOTONIC), relojes de Lamport, HLC y TrueTime.",
+          "level_2": "Garantiza el uso exclusivo de CLOCK_MONOTONIC para RTT, timeouts, TTLs y leases evitando saltos negativos (incidente Cloudflare 2017), y evita mezclar fuentes de tiempo con y sin leap second smearing.",
+          "level_3": "Contrasta arquitecturas de tiempo global como Google Spanner (TrueTime con hardware GPS/atómico y commit-wait para Strict Serializability) frente a CockroachDB (HLC sobre NTP con ventana de incertidumbre y límite causal en claves disjuntas)."
+        }
+      ],
+      "tradeoff_cards": [
+        {
+          "card_id": "TO-M04-01",
+          "title": "Event Streaming (Kafka) vs. Message Broker tradicional (RabbitMQ / SQS)",
+          "decision": "Elegir entre un log distribuido inmutable por particiones o un broker orientado a colas con enrutamiento y acuse por mensaje.",
+          "options": [
+            "Event Streaming distribuido (Apache Kafka / KRaft)",
+            "Message Broker tradicional (RabbitMQ Quorum Queues / Amazon SQS)"
+          ],
+          "gains": [
+            "Kafka aporta replay histórico, altísimo throughput secuencial y múltiples consumer groups independientes leyendo el mismo flujo",
+            "Brokers tradicionales ofrecen semántica nativa de cola por mensaje, enrutamiento flexible y acuse individual sin acoplar paralelismo a particiones"
+          ],
+          "costs": [
+            "Kafka pierde semántica simple de cola individual y orden global entre particiones; exige gestionar particiones, rebalanceo y retención",
+            "Brokers clásicos carecen de replay masivo eficiente y en configuraciones sin consenso (Classic Mirrored Queues eliminadas en RabbitMQ 4.0) perdían mensajes ante particiones"
+          ],
+          "when_to_choose": "Elegir Kafka cuando múltiples consumidores requieren replay, alto throughput sostenido y orden por clave de partición; elegir RabbitMQ Quorum Queues o SQS para colas de tareas con procesamiento independiente por mensaje."
+        },
+        {
+          "card_id": "TO-M04-02",
+          "title": "CAP / PACELC — Consistencia fuerte vs. Disponibilidad y Latencia",
+          "decision": "Determinar si un sistema replicado sacrifica disponibilidad en particiones y latencia en régimen normal para preservar linearizabilidad.",
+          "options": [
+            "Consistencia fuerte basada en quórum/consenso (PC/EC: Paxos, Raft, Spanner)",
+            "Alta disponibilidad y baja latencia local con consistencia eventual o de sesión (PA/EL)"
+          ],
+          "gains": [
+            "La consistencia fuerte entrega historial lineal y reglas simples bajo concurrencia sin reconciliación compleja",
+            "La postura PA/EL mantiene baja latencia en régimen normal y disponibilidad local ante particiones de red"
+          ],
+          "costs": [
+            "La consistencia fuerte paga latencia obligatoria de quórum/consenso (y commit-wait en Spanner) y rechaza escrituras en particiones minoritarias",
+            "La eventualidad expone anomalías de concurrencia, divergencia de ramas y complejidad de resolución en aplicación"
+          ],
+          "when_to_choose": "Exigir PC/EC en metadatos de control, coordinación de líderes, inventarios o saldos críticos; adoptar PA/EL solo donde la baja latencia o continuidad local superen el costo de reconciliar conflictos."
+        },
+        {
+          "card_id": "TO-M04-03",
+          "title": "Relojes físicos / NTP vs. Relojes lógicos, HLC y TrueTime",
+          "decision": "Elegir el mecanismo de medición de intervalos y ordenamiento de eventos en un sistema distribuido.",
+          "options": [
+            "Reloj de pared físico (NTP / CLOCK_REALTIME)",
+            "CLOCK_MONOTONIC para duraciones + relojes lógicos / HLC / TrueTime para ordenamiento distribuido"
+          ],
+          "gains": [
+            "Los relojes físicos son simples de inspeccionar y ubicuos para timestamps informativos de auditoría",
+            "CLOCK_MONOTONIC elimina retrocesos en intervalos, y HLC/TrueTime permiten orden causal o consistencia externa acotada"
+          ],
+          "costs": [
+            "Confiar orden o duraciones a CLOCK_REALTIME expone el sistema a clock skew, pánicos por leap seconds y corrupción de leases",
+            "TrueTime exige hardware GPS/atómico y espera commit-wait; HLC sobre NTP exige acotar max_offset y gestionar ventanas de incertidumbre"
+          ],
+          "when_to_choose": "Usar siempre CLOCK_MONOTONIC para timeouts, RTT y leases; usar HLC sobre NTP en infraestructura commodity cuando baste serializabilidad con incertidumbre acotada, o TrueTime/consenso cuando se requiera consistencia externa estricta."
+        }
+      ],
+      "challenges": [
+        {
+          "challenge_id": "CH-M04-PM4",
+          "type": "post-mortem",
+          "title": "Partición de red, failover Raft y split-brain en datos",
+          "scenario": "Una pérdida de conectividad de 43 segundos aísla el centro de datos primario de la Costa Este. Un orquestador basado en Raft alcanza quórum fuera de la región aislada y promueve réplicas MySQL en la Costa Oeste. Al restaurarse el enlace, los antiguos primarios conservan cientos de escrituras locales no replicadas mientras las aplicaciones ya escribieron en los nuevos primarios, generando split-brain con ramas divergentes.",
+          "incident_id": "INC-GITHUB-2018-RAFT-SPLIT-BRAIN",
+          "deliverables": [
+            "Explicación técnica de por qué el consenso Raft en el plano de control no evita split-brain en el plano de datos bajo replicación asíncrona sin fencing",
+            "Análisis de riesgos de failover automático inter-regional frente a latencia aplicativa y justificación de la postura de recuperación CP (fail-forward sin pérdida definitiva)",
+            "Controles de tiempo y detección de fallos especificando el uso obligatorio de CLOCK_MONOTONIC frente a CLOCK_REALTIME y prevención de saltos por leap seconds"
+          ]
+        },
+        {
+          "challenge_id": "CH-M04-ADR4",
+          "type": "adr",
+          "title": "Selección entre log distribuido (Kafka) vs. broker tradicional y modelo de consistencia",
+          "scenario": "Tu organización diseña la columna vertebral de mensajería para eventos de pedidos consumidos por facturación, analítica y notificaciones, con requisitos de escalado horizontal y tolerancia a particiones de red.",
+          "deliverables": [
+            "Matriz de decisión entre Apache Kafka (KRaft) y RabbitMQ Quorum Queues / SQS evaluando orden, replay, consumer groups y modelo operativo",
+            "Delimitación explícita de los límites del protocolo EOS interno de Kafka (hallazgos Jepsen Bufstream 2024) frente a at-least-once + consumidores idempotentes",
+            "Posición arquitectónica en CAP/PACELC y plan de escalado cuantitativo aplicando Ley de Amdahl, USL y balanceo con Consistent Hashing with Bounded Loads / P2C"
+          ]
+        }
+      ],
+      "incidents": [
+        "INC-GITHUB-2018-RAFT-SPLIT-BRAIN",
+        "INC-CLOUDFLARE-2017-LEAP-SECOND",
+        "INC-JEPSEN-2024-BUFSTREAM-KAFKA",
+        "INC-JEPSEN-2022-REDPANDA"
+      ],
+      "references": [
+        {
+          "id": "RFC-5905",
+          "title": "RFC 5905: Network Time Protocol Version 4 (NTPv4)",
+          "source_type": "rfc",
+          "normative_status": "standard",
+          "citation": "D. Mills, J. Martin, J. Burbank y W. Kasch (2010), IETF RFC 5905",
+          "url": "https://www.rfc-editor.org/info/rfc5905/"
+        },
+        {
+          "id": "IEEE-1588-2019",
+          "title": "IEEE 1588-2019: Precision Clock Synchronization Protocol (PTP)",
+          "source_type": "official-spec",
+          "normative_status": "standard",
+          "citation": "IEEE Standards Association (2019), IEEE Std 1588-2019",
+          "url": "https://standards.ieee.org/standard/1588-2019.html"
+        },
+        {
+          "id": "KARGER-1997-CONSISTENT-HASHING",
+          "title": "Consistent Hashing and Random Trees",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "D. Karger, E. Lehman, T. Leighton, R. Panigrahy, M. Levine y D. Lewin (1997), ACM STOC '97, pp. 654–663",
+          "url": "https://www.cs.princeton.edu/courses/archive/fall09/cos518/papers/chash.pdf"
+        },
+        {
+          "id": "MIRROKNI-2018-BOUNDED-LOADS",
+          "title": "Consistent Hashing with Bounded Loads",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "V. Mirrokni, M. Thorup y M. Zadimoghaddam (2018), ACM-SIAM SODA '18, pp. 587–604",
+          "url": "https://arxiv.org/pdf/1608.01350"
+        },
+        {
+          "id": "MITZENMACHER-2001-P2C",
+          "title": "The Power of Two Choices in Randomized Load Balancing",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Michael Mitzenmacher (2001), IEEE TPDS, Vol. 12, n.º 10, pp. 1094–1104",
+          "url": "https://www.eecs.harvard.edu/~michaelm/postscripts/tpds2001.pdf"
+        },
+        {
+          "id": "GUNTHER-2008-USL",
+          "title": "A General Theory of Computational Scalability Based on Rational Functions (USL)",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Neil J. Gunther (2007/2008), arXiv:0808.1431 (junto con Gene M. Amdahl, AFIPS '67)",
+          "url": "https://arxiv.org/pdf/0808.1431"
+        },
+        {
+          "id": "KREPS-2011-KAFKA",
+          "title": "Kafka: a Distributed Messaging System for Log Processing",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Jay Kreps, Neha Narkhede y Jun Rao (2011), NetDB '11",
+          "url": "https://notes.stephenholiday.com/Kafka.pdf"
+        },
+        {
+          "id": "GILBERT-LYNCH-2012-CAP",
+          "title": "Perspectives on the CAP Theorem",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Seth Gilbert y Nancy Lynch (2002, 2012); complementado por M. Kleppmann (2015), A Critique of the CAP Theorem",
+          "url": "https://dspace.mit.edu/entities/publication/dfcb6512-af44-4fc9-8e8b-1a8f28f1b53a"
+        },
+        {
+          "id": "GOLAB-2018-PACELC",
+          "title": "Proving PACELC (y PACELC, Abadi 2012)",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Daniel Abadi (2012), IEEE Computer; Wojciech Golab (2018), Proving PACELC",
+          "url": "https://uwaterloo.ca/distributed-algorithms-systems-lab/sites/default/files/uploads/files/proving_pacelc.pdf"
+        },
+        {
+          "id": "HERLIHY-WING-1990",
+          "title": "Linearizability: A Correctness Condition for Concurrent Objects",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Maurice Herlihy y Jeannette M. Wing (1990), ACM TOPLAS",
+          "url": "https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf"
+        },
+        {
+          "id": "FLP-1985",
+          "title": "Impossibility of Distributed Consensus with One Faulty Process (FLP)",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "M. J. Fischer, N. A. Lynch y M. S. Paterson (1985), JACM '85",
+          "url": "https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf"
+        },
+        {
+          "id": "ONGARO-2014-RAFT",
+          "title": "In Search of an Understandable Consensus Algorithm (Raft)",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "Diego Ongaro y John Ousterhout (2014), USENIX ATC '14 (complementa Lamport 1998, The Part-Time Parliament)",
+          "url": "https://web.stanford.edu/~ouster/cgi-bin/papers/raft-atc14"
+        },
+        {
+          "id": "CORBETT-2012-SPANNER",
+          "title": "Spanner: Google's Globally-Distributed Database (TrueTime)",
+          "source_type": "paper",
+          "normative_status": "non-normative",
+          "citation": "James C. Corbett et al. (2012), USENIX OSDI '12 (complementado por Kulkarni et al. 2014, HLC)",
+          "url": "https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett"
+        },
+        {
+          "id": "JEPSEN-2024-BUFSTREAM",
+          "title": "Jepsen: Bufstream 0.1.0 (y auditoría de protocolo transaccional Kafka)",
+          "source_type": "engineering-blog",
+          "normative_status": "non-normative",
+          "citation": "Kyle Kingsbury / Jepsen (oct.–nov. 2024; complementado por Redpanda 21.10.1, abr. 2022 y CockroachDB, 2016)",
+          "url": "https://jepsen.io/analyses/bufstream-0.1.0"
+        }
+      ]
+    },
+    {
+      "module_id": "M05",
+      "title": "Arquitectura y Consistencia en Flujos Distribuidos",
+      "goal": "Decidir fronteras de servicio y modularidad con criterio económico y evolutivo, diseñar flujos consistentes con Outbox+CDC, Sagas y CQRS/Event Sourcing, y garantizar corrección distribuida mediante fencing tokens e idempotencia end-to-end.",
+      "status": "review",
+      "scope_boundaries": {
+        "in_scope": [
+          "Topologías evolutivas: Monolito, Monolito Modular y Microservicios; Ley de Conway, Bounded Contexts, Aggregates y Architecture Quantum",
+          "Arquitectura orientada a eventos (EDA: Broker vs. Mediator, Event Notification vs. ECST), Transactional Outbox + CDC basado en logs (WAL/binlog, watermarks)",
+          "Consistencia en flujos distribuidos: Sagas coreografiadas vs. orquestadas (durable execution), compensaciones idempotentes, CQRS y Event Sourcing",
+          "Concurrencia distribuida e idempotencia end-to-end de negocio: locks distribuidos (Redlock vs. consenso + fencing tokens), End-to-End Arguments, fases atómicas y consumidores idempotentes"
+        ],
+        "out_of_scope": [
+          "Contrato HTTP externo de Idempotency-Key, códigos 429/503 y seguridad de borde (pertenece a M01)",
+          "Internals de brokers, protocolo KRaft/EOS de Kafka y teoría formal CAP/PACELC/consenso (pertenece a M04)",
+          "Motores físicos B-Tree/LSM-Tree, aislamiento ACID interno de un solo nodo y connection pooling (pertenece a M02)",
+          "Resiliencia operativa a escala, observabilidad OTel, graceful shutdown en Kubernetes y DR multi-región (pertenece a M06)"
+        ]
+      },
+      "axes": [
+        {
+          "axis_id": "M05-A1",
+          "title": "Topología de servicios, fronteras de dominio y granularidad",
+          "level_1": "Distingue monolito de proceso único, monolito modular, microservicios y el anti-patrón monolito distribuido; explica Ley de Conway, Bounded Contexts, Aggregates y Architecture Quantum.",
+          "level_2": "Aplica Granularity Disintegrators/Integrators, taxonomía de acoplamiento, Strangler Fig y reglas estáticas en CI (patrón Packwerk) evitando particionar por etiquetas semánticas superficiales.",
+          "level_3": "Justifica cuándo iniciar MonolithFirst o consolidar microservicios en un único proceso (estilo Prime Video) frente a descomponer por propiedad exclusiva de datos y quanta independientes."
+        },
+        {
+          "axis_id": "M05-A2",
+          "title": "Arquitectura orientada a eventos, Transactional Outbox y CDC",
+          "level_1": "Desambigua los cuatro patrones agrupados bajo EDA (Event Notification, Event-Carried State Transfer, Event Sourcing y CQRS) y diferencia topologías Broker frente a Mediator.",
+          "level_2": "Elimina escrituras duales inseguras mediante Transactional Outbox y CDC basado en logs transaccionales (WAL/binlog, Outbox Event Router, snapshots sin bloqueo con low/high watermarks estilo DBLog).",
+          "level_3": "Opera CDC en producción acotando el acoplamiento al nodo primario: límites estrictos de retención de WAL en logical replication slots, alertas de desconexión de consumidores y aislamiento de cargas analíticas."
+        },
+        {
+          "axis_id": "M05-A3",
+          "title": "Consistencia en flujos distribuidos: Sagas, CQRS y Event Sourcing",
+          "level_1": "Contrasta Sagas coreografiadas frente a orquestadas (Process Manager / durable execution), define compensaciones semánticas y reconoce cuándo CQRS y Event Sourcing constituyen sobre-ingeniería frente a CRUD.",
+          "level_2": "Diseña Sagas mitigando la ausencia de aislamiento (reordenar pasos para retrasar el punto de no retorno, contramedidas semánticas, compensaciones estrictamente idempotentes) y gestiona determinismo y versionado en orquestadores.",
+          "level_3": "Evalúa trade-offs entre comunicación, consistencia y coordinación en Sagas transaccionales y justifica cuándo el costo operativo de Event Sourcing/CQRS se amortiza por auditoría, replay o motores deterministas."
+        },
+        {
+          "axis_id": "M05-A4",
+          "title": "Concurrencia distribuida, Fencing Tokens e Idempotencia End-to-End",
+          "level_1": "Diferencia locks distribuidos de eficiencia frente a corrección (Kleppmann vs. Redlock), explica End-to-End Arguments (Saltzer et al. 1984) y acota por qué EOS del broker no equivale a procesamiento exactamente una vez end-to-end.",
+          "level_2": "Implementa el contrato tripartito de fencing tokens (consenso emitiendo generación monotónica + validación obligatoria en el destino) y fases atómicas ACID con puntos de recuperación y consumidores idempotentes.",
+          "level_3": "Diseña invariantes de corrección resistentes a pausas de GC, saltos NTP, retardos arbitrarios de red y escritores obsoletos, trasladando el orden causal y la deduplicación al límite aplicativo."
+        }
+      ],
+      "tradeoff_cards": [
+        {
+          "card_id": "TO-M05-01",
+          "title": "Saga Orquestada vs. Saga Coreografiada",
+          "decision": "Elegir cómo coordinar transacciones distribuidas de múltiples pasos y sus compensaciones entre servicios autónomos.",
+          "options": [
+            "Saga Orquestada mediante coordinador o motor de ejecución duradera (p. ej. Cadence/Temporal)",
+            "Saga Coreografiada mediante eventos publicados y suscritos directamente entre servicios"
+          ],
+          "gains": [
+            "La orquestación ofrece visibilidad centralizada del estado del flujo, manejo explícito de compensaciones y ausencia de ciclos ocultos",
+            "La coreografía minimiza dependencias hacia un coordinador central en flujos breves de 2–3 pasos"
+          ],
+          "costs": [
+            "La orquestación introduce estado centralizado, requisitos de determinismo/versionado en workflows y operación de infraestructura de coordinación",
+            "La coreografía dificulta rastrear estado global y suele derivar en lógica duplicada de reintentos y acoplamiento implícito al crecer el flujo"
+          ],
+          "when_to_choose": "Elegir Saga Orquestada para flujos complejos, de larga duración o con múltiples compensaciones; elegir coreografía solo en integraciones simples y acotadas donde cada participante mantiene autonomía real."
+        },
+        {
+          "card_id": "TO-M05-02",
+          "title": "CQRS / Event Sourcing vs. CRUD / Estado actual",
+          "decision": "Decidir si separar modelos de escritura/lectura y persistir secuencias inmutables de eventos frente a persistir directamente el estado actual.",
+          "options": [
+            "CQRS y/o Event Sourcing con proyecciones asíncronas",
+            "Modelo CRUD relacional de estado actual"
+          ],
+          "gains": [
+            "CQRS/Event Sourcing provee trazabilidad completa de auditoría, capacidad de replay temporal y proyecciones especializadas de lectura",
+            "CRUD minimiza complejidad cognitiva, latencia de lectura consistente y costo de evolución de esquemas"
+          ],
+          "costs": [
+            "CQRS/Event Sourcing introduce consistencia eventual en lecturas, complejidad de versionado/upcasting de eventos y reconstrucción de proyecciones",
+            "CRUD no conserva historial causal nativo sin tablas de auditoría adicionales y acopla escrituras y consultas complejas"
+          ],
+          "when_to_choose": "Adoptar CRUD por defecto; reservar CQRS/Event Sourcing estrictamente para subdominios donde la auditoría inmutable, el replay o asimetrías extremas de lectura/escritura paguen la complejidad."
+        },
+        {
+          "card_id": "TO-M05-03",
+          "title": "Lock distribuido por TTL vs. Consenso con Fencing Tokens",
+          "decision": "Seleccionar el mecanismo de exclusión mutua distribuida según si el objetivo es optimización de eficiencia o invariante de corrección.",
+          "options": [
+            "Lock basado en TTL (p. ej. Redis SET NX PX / Redlock)",
+            "Servicio de consenso (Chubby/ZooKeeper/etcd/Raft) emitiendo fencing tokens validados por el almacenamiento destino"
+          ],
+          "gains": [
+            "Un lock por TTL es simple y rápido cuando solo busca evitar trabajo duplicado benigno",
+            "Los fencing tokens garantizan corrección estricta impidiendo que escritores zombi sobrescriban estado tras pausas GC o particiones"
+          ],
+          "costs": [
+            "Un lock por TTL pierde garantía de corrección ante pausas stop-the-world, page faults o retardos de red",
+            "Los fencing tokens exigen servicio de consenso y modificación del recurso destino para validar y rechazar tokens monotónicos obsoletos"
+          ],
+          "when_to_choose": "Usar lock por TTL únicamente para optimización de eficiencia idempotente; exigir siempre consenso + fencing tokens validados en destino cuando una escritura obsoleta puede corromper datos."
+        }
+      ],
+      "challenges": [
+        {
+          "challenge_id": "CH-M05-PM5",
+          "type": "post-mortem",
+          "title": "Retención ilimitada de WAL en CDC lógico y escritores obsoletos sin fencing",
+          "scenario": "Un conector CDC lógico hacia un almacén analítico pierde conectividad tras recrear su túnel sin disparar alertas; PostgreSQL retiene segmentos WAL en el nodo primario hasta agotar 1.8 TB de disco y tumbar producción. En paralelo, un proceso de reconciliación basado en un lock con TTL sufre una pausa de GC y emite escrituras tardías que corrompen registros ya actualizados por un segundo trabajador.",
+          "incident_id": "INC-HEX-2022-WAL-CDC",
+          "deliverables": [
+            "Diagnóstico del acoplamiento entre almacenamiento transaccional primario y consumidores CDC, definiendo límites de retención de WAL, alertas de lag/desconexión y aislamiento de réplicas",
+            "Diseño del contrato tripartito de fencing tokens (emisión monotónica desde consenso + validación en el destino) reemplazando el lock por TTL",
+            "Estrategia de Transactional Outbox + consumidores idempotentes extremo a extremo basada en End-to-End Arguments (Saltzer et al.)"
+          ]
+        },
+        {
+          "challenge_id": "CH-M05-ADR5",
+          "type": "adr",
+          "title": "Monolito modular vs. microservicios y adopción mesurada de CQRS/Event Sourcing",
+          "scenario": "Un equipo de 40 ingenieros opera un monolito con creciente fricción de cambios y evalúa fragmentarlo en 20 microservicios con CQRS y Event Sourcing en todos los módulos, incluyendo flujos financieros multi-paso que requieren compensaciones.",
+          "deliverables": [
+            "Evaluación cuantitativa y organizacional aplicando Ley de Conway, Bounded Contexts, Architecture Quantum y Granularity Integrators/Disintegrators (comparando Monolito Modular estilo Shopify vs. microservicios)",
+            "Criterios estrictos para acotar CQRS/Event Sourcing solo a subdominios justificados frente a CRUD",
+            "Diseño de flujos multi-paso mediante Sagas (elección orquestada vs. coreografiada), manejo de ausencia de aislamiento y compensaciones idempotentes"
+          ]
+        }
+      ],
+      "incidents": [
+        "INC-HEX-2022-WAL-CDC"
+      ],
+      "references": [
+        {
+          "id": "CONWAY-1968",
+          "title": "How Do Committees Invent?",
+          "source_type": "paper",
+          "normative_status": "historical",
+          "citation": "Melvin E. Conway (abr. 1968), Datamation",
+          "url": "https://www.melconway.com/research/committees.html"
+        },
+        {
+          "id": "EVANS-2003-DDD",
+          "title": "Domain-Driven Design: Tackling Complexity in the Heart of Software",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Eric Evans (2003), Addison-Wesley — Cap. 6 y Cap. 14"
+        },
+        {
+          "id": "NEWMAN-2021-MICROSERVICES",
+          "title": "Building Microservices (2.ª ed.)",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Sam Newman (2021), O'Reilly Media — Caps. 1–6",
+          "url": "https://www.oreilly.com/library/view/building-microservices-2nd/9781492034018/"
+        },
+        {
+          "id": "FORD-2022-HARD-PARTS",
+          "title": "Software Architecture: The Hard Parts",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "N. Ford, M. Richards, P. Sadalage y Z. Dehghani (2022), O'Reilly — Caps. 2, 4–7, 9, 11 y 12",
+          "url": "https://www.oreilly.com/library/view/software-architecture-the/9781492086888/"
+        },
+        {
+          "id": "RICHARDS-FORD-2025-FUNDAMENTALS",
+          "title": "Fundamentals of Software Architecture (2.ª ed.)",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Mark Richards y Neal Ford (2025), O'Reilly Media — Caps. 11, 15 y 18",
+          "url": "https://www.oreilly.com/library/view/fundamentals-of-software/9781098175504/"
+        },
+        {
+          "id": "FOWLER-2017-EDA",
+          "title": "What do you mean by 'Event-Driven'?",
+          "source_type": "engineering-blog",
+          "normative_status": "non-normative",
+          "citation": "Martin Fowler (2017), martinfowler.com (complementado por MonolithFirst 2015, CQRS 2011 y Event Sourcing 2005)",
+          "url": "https://martinfowler.com/articles/201701-event-driven.html"
+        },
+        {
+          "id": "GARCIA-MOLINA-1987-SAGAS",
+          "title": "Sagas",
+          "source_type": "paper",
+          "normative_status": "historical",
+          "citation": "Hector Garcia-Molina y Kenneth Salem (1987), ACM SIGMOD '87, pp. 249–259",
+          "url": "https://www.cs.princeton.edu/techreports/1987/070.pdf"
+        },
+        {
+          "id": "RICHARDSON-2018-PATTERNS",
+          "title": "Microservices Patterns",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Chris Richardson (2018), Manning — Caps. 3 (Outbox), 4 (Sagas), 6 (Event Sourcing) y 7 (CQRS)",
+          "url": "https://www.oreilly.com/library/view/microservices-patterns/9781617294549/OEBPS/Text/btoc.html"
+        },
+        {
+          "id": "MORLING-2019-OUTBOX",
+          "title": "Reliable Microservices Data Exchange With the Outbox Pattern",
+          "source_type": "engineering-blog",
+          "normative_status": "non-normative",
+          "citation": "Gunnar Morling (feb. 2019), Debezium Engineering Blog"
+        },
+        {
+          "id": "DDIA-KLEPPMANN",
+          "title": "Designing Data-Intensive Applications (1.ª y 2.ª ed.)",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Martin Kleppmann (2017, Caps. 7–9, 11–12); M. Kleppmann y C. Riccomini (2026, 2.ª ed., Caps. 5, 8–10, 12)",
+          "url": "https://www.oreilly.com/library/view/designing-data-intensive-applications/9781491903063/"
+        },
+        {
+          "id": "BURROWS-2006-CHUBBY",
+          "title": "The Chubby Lock Service for Loosely-Coupled Distributed Systems",
+          "source_type": "paper",
+          "normative_status": "informational",
+          "citation": "Mike Burrows (2006), USENIX OSDI '06 (complementado por ZooKeeper, Hunt et al. ATC '10)",
+          "url": "https://research.google.com/archive/chubby-osdi06.pdf"
+        },
+        {
+          "id": "KLEPPMANN-2016-LOCKING",
+          "title": "How to do distributed locking",
+          "source_type": "engineering-blog",
+          "normative_status": "non-normative",
+          "citation": "Martin Kleppmann (feb. 2016), martin.kleppmann.com (junto con réplica de S. Sanfilippo / antirez 2016)",
+          "url": "https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html"
+        },
+        {
+          "id": "SALTZER-1984-END-TO-END",
+          "title": "End-to-End Arguments in System Design",
+          "source_type": "paper",
+          "normative_status": "historical",
+          "citation": "J. H. Saltzer, D. P. Reed y D. D. Clark (1984), ACM TOCS 2(4), pp. 277–288",
+          "url": "https://web.mit.edu/saltzer/www/publications/endtoend/endtoend.pdf"
+        },
+        {
+          "id": "HELLAND-IDEMPOTENCE",
+          "title": "Life beyond Distributed Transactions / Idempotence Is Not a Medical Condition",
+          "source_type": "paper",
+          "normative_status": "informational",
+          "citation": "Pat Helland (2007 CIDR / 2016 ACM Queue; 2012 ACM Queue 10(4))"
+        }
+      ]
+    },
+    {
+      "module_id": "M06",
+      "title": "Resiliencia, Observabilidad y Producción",
+      "goal": "Operar sistemas distribuidos resilientes frente a sobrecarga y fallos metaestables, instrumentarlos con observabilidad de alta cardinalidad y SLOs accionables, y diseñar despliegues seguros, graceful shutdown y recuperación ante desastres (DR).",
+      "status": "review",
+      "scope_boundaries": {
+        "in_scope": [
+          "Ingeniería de resiliencia a escala: timeouts, amplificación multiplicativa de reintentos, Full/Equal/Decorrelated Jitter, retry budgets, circuit breakers, bulkheads, backpressure, load shedding, DLQ/poison pills y fallos metaestables",
+          "Observabilidad moderna: Dapper, W3C Trace Context, OpenTelemetry, eventos estructurados de alta cardinalidad, muestreo dinámico/tail-based y tail latency",
+          "Operación en producción y entrega segura: Blue-Green, Canary, Rolling, bake times, graceful shutdown en Kubernetes (preStop, EndpointSlice, readiness vs. liveness), SLI/SLO/SLA y alertas multi-window multi-burn-rate",
+          "Aislamiento de fallos y continuidad: picos virales, Disaster Recovery (RPO/RTO), shuffle sharding, arquitectura celular y estabilidad estática"
+        ],
+        "out_of_scope": [
+          "Protección básica de borde API (rate limiting 429 en gateway y contrato HTTP Idempotency-Key; pertenece a M01)",
+          "Cache stampede y políticas de desalojo/CDN específicas de cachés (pertenece a M03)",
+          "Modelos formales CAP/PACELC, consenso Raft/Paxos y protocolos internos de brokers (pertenece a M04)",
+          "Descomposición de dominio, Outbox/CDC, Sagas y fencing tokens de negocio (pertenece a M05)"
+        ]
+      },
+      "axes": [
+        {
+          "axis_id": "M06-A1",
+          "title": "Patrones defensivos, contención de sobrecarga y fallos metaestables",
+          "level_1": "Define timeouts, exponential backoff con jitter (Full, Equal, Decorrelated), retry budgets, circuit breakers, bulkheads, backpressure, load shedding, throughput vs. goodput, fallos metaestables y rol de DLQs.",
+          "level_2": "Elimina amplificación multiplicativa de reintentos apilados (reintentar en una sola capa con presupuesto <= 10%), acota concurrencia con Adaptive Concurrency Limits y propaga deadlines con colas acotadas y tópicos diferidos + DLQ no bloqueantes.",
+          "level_3": "Diseña degradación controlada sin fallbacks no ejercitados (evitando comportamiento bimodal y fail-closed catastrófico), rompe bucles metaestables y controla el ritmo e idempotencia del redrive desde DLQ."
+        },
+        {
+          "axis_id": "M06-A2",
+          "title": "Observabilidad moderna, alta cardinalidad y tracing distribuido",
+          "level_1": "Contrasta monitoreo tradicional basado en métricas agregadas frente a observabilidad de unknown-unknowns; domina Dapper, W3C Trace Context (traceparent/tracestate) y OpenTelemetry (Traces, Metrics, Logs).",
+          "level_2": "Evita explosión de cardinalidad en TSDB clásicas trasladando dimensiones de alta cardinalidad a eventos estructurados amplios y trazas, aplicando muestreo dinámico o tail-based y evitando alertas basadas en promedios o CPU.",
+          "level_3": "Evalúa el trade-off de costo de ingesta/almacenamiento frente a capacidad diagnóstica de tail latency (p99/p99.9) y desacopla la red y dependencias del plano de observabilidad para que sobreviva durante caídas."
+        },
+        {
+          "axis_id": "M06-A3",
+          "title": "SLOs, Error Budgets, despliegues seguros y graceful shutdown en Kubernetes",
+          "level_1": "Formula SLIs centrados en experiencia de usuario, SLOs, SLAs y Error Budgets; compara estrategias de despliegue Rolling, Blue-Green y Canary, bake times y ciclo de terminación de Pods en Kubernetes.",
+          "level_2": "Configura alertas multi-window multi-burn-rate (o Budget Rate Alerts), implementa zero-downtime en Kubernetes coordinando readiness probe, preStop hook antes de SIGTERM y presupuesto compartido de terminationGracePeriodSeconds.",
+          "level_3": "Gobierna velocidad de despliegue mediante Error Budgets y oleadas zonales/celulares con kill switches, imponiendo draining automático en el plano de control (webhooks de admisión) para evitar desconexiones masivas."
+        },
+        {
+          "axis_id": "M06-A4",
+          "title": "Aislamiento celular, picos virales, estabilidad estática y Disaster Recovery",
+          "level_1": "Define RPO, RTO, estrategias DR (Backup & Restore, Pilot Light, Warm Standby, Active-Active), shuffle sharding, arquitectura celular y estabilidad estática del plano de datos.",
+          "level_2": "Distingue replicación de respaldos point-in-time probados, diseña celdas independientes (estilo Pods) para acotar radio de explosión y evita dependencias hacia el plano de control durante una conmutación de emergencia.",
+          "level_3": "Equilibra eficiencia de recursos frente a aislamiento celular y sobrecapacidad pre-inicializada (estilo Project Nimble / dark instances), validando resiliencia con Game Days y simulacros reales al 150% del pico."
+        }
+      ],
+      "tradeoff_cards": [
+        {
+          "card_id": "TO-M06-01",
+          "title": "Celdas / Shuffle Sharding vs. Pools compartidos",
+          "decision": "Elegir entre aislar inquilinos y tráfico en celdas o shuffle shards acotados frente a maximizar multiplexación en un único pool global.",
+          "options": [
+            "Arquitectura basada en celdas y/o Shuffle Sharding",
+            "Pool global compartido de infraestructura"
+          ],
+          "gains": [
+            "Acota matemáticamente el radio de explosión y evita contención cuadrática o vecinos ruidosos globales",
+            "Simplifica límites de escala máxima por unidad de despliegue y pruebas de fallo por celda"
+          ],
+          "costs": [
+            "Reduce la eficiencia global de utilización de recursos (mayor sobrecapacidad agregada)",
+            "Añade complejidad de enrutamiento (cell router), balanceo de inquilinos y mantenimiento de pruebas de failover"
+          ],
+          "when_to_choose": "Elegir celdas o shuffle sharding en servicios críticos multi-tenant donde un fallo global o vecino ruidoso es inaceptable; mantener pools compartidos en cargas pequeñas o no críticas donde la eficiencia prima."
+        },
+        {
+          "card_id": "TO-M06-02",
+          "title": "Alta cardinalidad / Tracing detallado vs. Métricas agregadas",
+          "decision": "Definir la estrategia de telemetría entre eventos estructurados amplios y trazas detalladas frente a series temporales preagregadas.",
+          "options": [
+            "Eventos estructurados de alta cardinalidad y tracing distribuido (OTel + muestreo tail-based)",
+            "Métricas preagregadas en TSDB clásicas"
+          ],
+          "gains": [
+            "Permite diagnosticar tail latency (p99/p99.9) y fallos unknown-unknowns concentrados en un inquilino, ruta o versión específica",
+            "Habilita SLIs exactos por solicitud y análisis dimensional automático (estilo BubbleUp)"
+          ],
+          "costs": [
+            "Eleva el costo de ingesta, cómputo y almacenamiento frente a contadores preagregados",
+            "Exige disciplina de esquema semántico consistente y pipelines de muestreo dinámico o tail-based"
+          ],
+          "when_to_choose": "Usar métricas agregadas de baja cardinalidad para visión macroeconómica y capacidad; exigir eventos amplios y tracing tail-based para depuración de microservicios, SLOs de usuario y tail latency."
+        },
+        {
+          "card_id": "TO-M06-03",
+          "title": "Despliegues rápidos / Active-Active vs. Bake times / Estabilidad estática y DR",
+          "decision": "Equilibrar velocidad de entrega y continuidad multi-región frente a ventanas de observación, simplicidad y estabilidad estática.",
+          "options": [
+            "Despliegues acelerados y/o arquitectura Active-Active multi-región",
+            "Despliegues por oleadas con bake times, estabilidad estática y DR ajustado a RPO/RTO reales"
+          ],
+          "gains": [
+            "Acelera entregas o minimiza RTO/RPO mediante evacuación rápida (p. ej. instancias oscuras reduciendo evacuación de ~50 min a 8 min)",
+            "Oleadas con bake times y estabilidad estática detienen defectos lentos antes de propagarse globalmente y evitan depender del plano de control en crisis"
+          ],
+          "costs": [
+            "Despliegues sin bake times amplifican fallos globales; Active-Active multiplica costo y complejidad de consistencia de datos",
+            "La estabilidad estática exige aprovisionar capacidad ociosa pre-inicializada y ejecutar simulacros reales periódicos"
+          ],
+          "when_to_choose": "Imponer oleadas con bake times y Error Budgets por defecto; invertir en Active-Active o dark instances solo cuando el impacto del negocio justifique el costo de sobrecapacidad y ensayos continuos."
+        }
+      ],
+      "challenges": [
+        {
+          "challenge_id": "CH-M06-PM6",
+          "type": "post-mortem",
+          "title": "Amplificación de reintentos, falla celular y graceful shutdown en producción",
+          "scenario": "Una plataforma no celularizada sufre agotamiento de hilos en su flota front-end durante un escalado de capacidad; en paralelo, un despliegue sin graceful draining en Kubernetes desconecta abruptamente el 17% de sesiones activas disparando una cadena de 5 servicios con 2 reintentos por capa sin jitter ni retry budgets, saturando colas sin acotar y dejando inaccesibles los tableros de observabilidad.",
+          "incident_id": "INC-AWS-2020-KINESIS-THREADS",
+          "deliverables": [
+            "Cálculo exacto de amplificación de reintentos en cadena (3^5 = 243x) y rediseño con reintento en una sola capa, Full Jitter, retry budget <= 10%, load shedding y bulkheads/celdas",
+            "Especificación completa de graceful shutdown en Kubernetes (readiness vs. liveness, preStop antes de SIGTERM, presupuesto compartido de terminationGracePeriodSeconds y admission webhook de drenado)",
+            "Plan de estabilidad estática, desacople de red del plano de observabilidad y validación periódica de DR (RPO/RTO)"
+          ]
+        },
+        {
+          "challenge_id": "CH-M06-ADR6",
+          "type": "adr",
+          "title": "Observabilidad de alta cardinalidad, SLOs burn-rate y estrategia de despliegue/DR",
+          "scenario": "El equipo padece fatiga de alertas por CPU/promedios, ceguera ante picos de p99.9 por inquilino específico y evacuaciones regionales que tardan casi una hora por calentamiento lento bajo pico.",
+          "deliverables": [
+            "Arquitectura de telemetría basada en OpenTelemetry y W3C Trace Context separando métricas de baja cardinalidad de eventos amplios con muestreo tail-based",
+            "Definición de SLIs/SLOs centrados en usuario con alertas multi-window multi-burn-rate (o Budget Rate Alerts) acopladas a Error Budgets",
+            "Política de despliegues seguros por oleadas con bake times, kill switches y selección justificada de estrategia DR (RPO/RTO, estabilidad estática y diferenciación explícita entre replicación y backup)"
+          ]
+        }
+      ],
+      "incidents": [
+        "INC-AWS-2020-KINESIS-THREADS",
+        "INC-CLOUDFLARE-2025-FAIL-CLOSED",
+        "INC-SLACK-2021-TGW-RETRY-STORM",
+        "INC-DISCORD-2026-K8S-DRAIN"
+      ],
+      "references": [
+        {
+          "id": "W3C-TRACE-CONTEXT",
+          "title": "W3C Trace Context Recommendation",
+          "source_type": "official-spec",
+          "normative_status": "standard",
+          "citation": "A. Reitbauer, B. Drutu, N. Molnar y Y. Shkuro (23 nov. 2021), W3C Recommendation (traceparent, tracestate)",
+          "url": "https://www.w3.org/TR/trace-context/"
+        },
+        {
+          "id": "OTEL-SPEC",
+          "title": "OpenTelemetry Specification (API/SDK/OTLP)",
+          "source_type": "official-spec",
+          "normative_status": "standard",
+          "citation": "CNCF OpenTelemetry SIGs — OpenTelemetry Specification v1.63.0 / OTLP v1.12.0",
+          "url": "https://opentelemetry.io/docs/specs/otel/"
+        },
+        {
+          "id": "NYGARD-2018-RELEASE-IT",
+          "title": "Release It!: Design and Deploy Production-Ready Software (2.ª ed.)",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Michael T. Nygard (2018), Pragmatic Bookshelf — Caps. 4 y 5",
+          "url": "https://pragprog.com/titles/mnee2/release-it-second-edition/"
+        },
+        {
+          "id": "BROOKER-2019-RETRIES-JITTER",
+          "title": "Timeouts, retries, and backoff with jitter",
+          "source_type": "engineering-blog",
+          "normative_status": "non-normative",
+          "citation": "Marc Brooker (2019), Amazon Builders' Library (junto con Exponential Backoff And Jitter, 2015)",
+          "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+        },
+        {
+          "id": "HUANG-2022-METASTABLE",
+          "title": "Metastable Failures in the Wild (y Metastable Failures in Distributed Systems)",
+          "source_type": "paper",
+          "normative_status": "informational",
+          "citation": "L. Huang et al. (2022), USENIX OSDI '22, pp. 73–90; N. Bronson et al. (2021), ACM HotOS '21",
+          "url": "https://www.usenix.org/publications/loginonline/metastable-failures-wild"
+        },
+        {
+          "id": "DEAN-BARROSO-2013-TAIL",
+          "title": "The Tail at Scale",
+          "source_type": "paper",
+          "normative_status": "informational",
+          "citation": "Jeffrey Dean y Luiz André Barroso (2013), Communications of the ACM, Vol. 56, No. 2, pp. 74–80"
+        },
+        {
+          "id": "GOOGLE-SRE-BOOK",
+          "title": "Site Reliability Engineering: How Google Runs Production Systems",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "B. Beyer, C. Jones, J. Petoff y N. R. Murphy, Eds. (2016), O'Reilly — Caps. 3, 4, 6, 21 y 22",
+          "url": "https://sre.google/sre-book/table-of-contents/"
+        },
+        {
+          "id": "GOOGLE-SRE-WORKBOOK",
+          "title": "The Site Reliability Workbook",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Betsy Beyer et al. (2018), O'Reilly — Caps. 2, 5 (multi-window multi-burn-rate), 11, 16 y 17",
+          "url": "https://www.oreilly.com/library/view/the-site-reliability/9781492029496/"
+        },
+        {
+          "id": "HIDALGO-2020-SLO",
+          "title": "Implementing Service Level Objectives",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Alex Hidalgo (2020), O'Reilly Media — Caps. 1–5, 8 y 9",
+          "url": "https://www.oreilly.com/library/view/implementing-service-level/9781492076803/"
+        },
+        {
+          "id": "YANACEK-DEPENDENCY-ISOLATION",
+          "title": "Using dependency isolation to contain concurrency overload",
+          "source_type": "engineering-blog",
+          "normative_status": "non-normative",
+          "citation": "David Yanacek (2019 y act.), Amazon Builders' Library",
+          "url": "https://builder.aws.com/content/3EuxuD6bWtQ6gEp9FaKQfd3Z2AM/using-dependency-isolation-to-contain-concurrency-overload"
+        },
+        {
+          "id": "MACCARTHAIGH-SHUFFLE-SHARDING",
+          "title": "Workload isolation using shuffle-sharding (y Cell-Based Architecture)",
+          "source_type": "engineering-blog",
+          "normative_status": "non-normative",
+          "citation": "Colm MacCárthaigh, Amazon Builders' Library; AWS Well-Architected Cell-Based Architecture",
+          "url": "https://builder.aws.com/content/3F06NpJ8YeoIGP8VHTw4n81pFn8/workload-isolation-using-shuffle-sharding"
+        },
+        {
+          "id": "WEISS-FURR-STATIC-STABILITY",
+          "title": "Static stability using Availability Zones (y DR on AWS)",
+          "source_type": "engineering-blog",
+          "normative_status": "non-normative",
+          "citation": "Becky Weiss y Mike Furr, Amazon Builders' Library; AWS DR Whitepaper (2021)",
+          "url": "https://builder.aws.com/content/3K9SiqiJ369TGkkGzqPM95BuYWI/static-stability-using-availability-zones"
+        },
+        {
+          "id": "SIGELMAN-2010-DAPPER",
+          "title": "Dapper, a Large-Scale Distributed Systems Tracing Infrastructure",
+          "source_type": "paper",
+          "normative_status": "informational",
+          "citation": "Benjamin H. Sigelman et al. (abr. 2010), Google Technical Report"
+        },
+        {
+          "id": "MAJORS-OBSERVABILITY-ENGINEERING",
+          "title": "Observability Engineering: Achieving Production Excellence (1.ª y 2.ª ed.)",
+          "source_type": "book-chapter",
+          "normative_status": "non-normative",
+          "citation": "Charity Majors, Liz Fong-Jones y George Miranda (2022, 2026), O'Reilly — Caps. 1, 5–8, 12 y 17",
+          "url": "https://www.oreilly.com/library/view/observability-engineering/9781492076438/"
+        }
+      ]
+    }
+  ]
+}
