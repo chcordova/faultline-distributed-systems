@@ -1,114 +1,328 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { getCollection } from 'astro:content';
 import AxisMatrix from '../../components/AxisMatrix.astro';
 import ChallengeWorkbench from '../../components/ChallengeWorkbench.astro';
+import EditorialCases from '../../components/EditorialCases.astro';
 import ReferencesList from '../../components/ReferencesList.astro';
 import TradeoffCards from '../../components/TradeoffCards.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { parseEditorialSections } from '../../lib/content/parseEditorialSections';
 
 export async function getStaticPaths() {
-  const modules = await getCollection('modules');
-  return modules.map((entry) => ({
+  const modules = (await getCollection('modules')).sort((a, b) =>
+    a.data.module_id.localeCompare(b.data.module_id)
+  );
+  return modules.map((entry, idx) => ({
     params: { id: entry.data.module_id },
-    props: { entry },
+    props: {
+      entry,
+      prevModule: idx > 0 ? modules[idx - 1].data : null,
+      nextModule: idx < modules.length - 1 ? modules[idx + 1].data : null,
+    },
   }));
 }
 
-const { entry } = Astro.props;
+const { entry, prevModule, nextModule } = Astro.props;
 const { data } = entry;
-const { Content } = await render(entry);
+const editorialSections = parseEditorialSections(entry.body ?? '');
+
+const stages = [
+  { id: 'ejes', num: '1', label: 'Ejes L1–L3' },
+  { id: 'casos', num: '2', label: 'Casos e Incidentes' },
+  { id: 'tradeoffs', num: '3', label: 'Trade-offs' },
+  { id: 'retos', num: '4', label: 'Laboratorio IA' },
+  { id: 'fuentes', num: '5', label: 'Fuentes Primarias' },
+] as const;
 ---
 
 <BaseLayout
   title={`${data.module_id} — ${data.title}`}
   description={data.goal}
   activeModule={data.module_id}
+  breadcrumb={`${data.module_id} · ${data.title}`}
 >
-  <div class="space-y-12">
-    <header class="space-y-5 pb-8 border-b border-slate-800/80">
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <a href="/" class="text-slate-400 hover:text-sky-300 transition-colors">
-          ← Todos los módulos
-        </a>
-        <span class="text-slate-700">/</span>
-        <span class="font-mono text-sky-300 font-semibold">{data.module_id}</span>
-        <span class="text-slate-700">·</span>
-        <span class="font-mono uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-          {data.status}
-        </span>
-      </div>
-
-      <div class="space-y-2 max-w-4xl">
-        <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-          {data.module_id} — {data.title}
-        </h1>
-        <p class="text-slate-300 text-base leading-relaxed">{data.goal}</p>
-      </div>
-
-      <div class="grid gap-4 md:grid-cols-2 pt-2">
-        <div class="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-2">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-300">
-            En alcance (in_scope)
-          </h2>
-          <ul class="space-y-1.5 text-xs text-slate-200">
-            {data.scope_boundaries.in_scope.map((item) => (
-              <li class="flex items-start gap-2">
-                <span class="text-emerald-400 mt-0.5">●</span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div class="rounded-xl border border-slate-700/80 bg-slate-900/50 p-4 space-y-2">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Fuera de alcance (out_of_scope)
-          </h2>
-          <ul class="space-y-1.5 text-xs text-slate-300">
-            {data.scope_boundaries.out_of_scope.map((item) => (
-              <li class="flex items-start gap-2">
-                <span class="text-slate-500 mt-0.5">○</span>
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {data.incidents && data.incidents.length > 0 && (
-        <div class="flex flex-wrap items-center gap-2 pt-1">
-          <span class="text-xs text-slate-400 font-medium">
-            Incidentes exclusivos asignados:
+  <div class="space-y-8" data-module-workspace>
+    <!-- Compact Module Hero -->
+    <header class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-600 text-white dark:bg-sky-500/20 dark:text-sky-300 dark:border dark:border-sky-400/30">
+            {data.module_id}
           </span>
-          {data.incidents.map((inc) => (
-            <span class="font-mono text-[11px] px-2.5 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-400/30">
-              {inc}
-            </span>
-          ))}
+          <span class="font-mono text-[11px] uppercase px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            {data.status}
+          </span>
         </div>
-      )}
-    </header>
 
-    <AxisMatrix moduleId={data.module_id} axes={data.axes} />
+        <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
+          <span>Avance:</span>
+          <span
+            id="module-header-progress"
+            class="font-mono font-semibold text-indigo-600 dark:text-sky-300"
+          >
+            0% (0/{data.axes.length * 3})
+          </span>
+        </div>
+      </div>
 
-    <TradeoffCards cards={data.tradeoff_cards} />
-
-    <ChallengeWorkbench moduleId={data.module_id} challenges={data.challenges} />
-
-    <ReferencesList references={data.references} />
-
-    <section aria-labelledby="editorial-guide-heading" class="pt-6 border-t border-slate-800/80">
-      <div class="mb-4">
-        <h2 id="editorial-guide-heading" class="text-xl font-semibold text-white">
-          Guía editorial completa del módulo (MDX)
-        </h2>
-        <p class="text-sm text-slate-400">
-          Casos de ingeniería en producción, post-mortems verificados y anti-patrones de nivel Senior.
+      <div class="space-y-2 max-w-3xl">
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
+          {data.title}
+        </h1>
+        <p class="editorial-body text-slate-600 dark:text-slate-300">
+          {data.goal}
         </p>
       </div>
-      <div class="mdx-prose rounded-2xl border border-slate-800 bg-slate-900/40 p-6 sm:p-8">
-        <Content />
+
+      <!-- Collapsible Scope Boundaries Accordion (keeps above-the-fold focused) -->
+      <details class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
+        <summary class="px-4 py-3 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer flex items-center justify-between select-none list-none">
+          <span class="flex items-center gap-2">
+            <span class="text-indigo-600 dark:text-sky-400 font-semibold">
+              Fronteras del módulo
+            </span>
+            <span class="text-slate-400 text-xs">
+              ({data.scope_boundaries.in_scope.length} en alcance · {data.scope_boundaries.out_of_scope.length} fuera de alcance)
+            </span>
+          </span>
+          <span class="text-slate-400 group-open:rotate-180 transition-transform">
+            ▾
+          </span>
+        </summary>
+
+        <div class="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800 grid gap-4 md:grid-cols-2">
+          <div class="space-y-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              En alcance (in_scope)
+            </h2>
+            <ul class="space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              {data.scope_boundaries.in_scope.map((item) => (
+                <li class="flex items-start gap-2">
+                  <span class="text-emerald-600 dark:text-emerald-400 mt-1">•</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div class="space-y-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Fuera de alcance (out_of_scope)
+            </h2>
+            <ul class="space-y-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              {data.scope_boundaries.out_of_scope.map((item) => (
+                <li class="flex items-start gap-2">
+                  <span class="text-slate-400 mt-1">○</span>
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </details>
+    </header>
+
+    <!-- Sticky 5-Stage Pedagogical Navigation Bar -->
+    <div class="sticky top-16 z-20 -mx-4 sm:-mx-8 px-4 sm:px-8 py-2.5 bg-[#FAF9F6]/95 dark:bg-[#0B1120]/95 backdrop-blur border-y border-slate-200/80 dark:border-slate-800/80">
+      <div
+        class="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+        role="tablist"
+        aria-label="Etapas de aprendizaje del módulo"
+      >
+        {
+          stages.map((st, idx) => (
+            <button
+              type="button"
+              role="tab"
+              data-stage-tab={st.id}
+              aria-selected={idx === 0 ? 'true' : 'false'}
+              class:list={[
+                'shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer',
+                idx === 0
+                  ? 'bg-indigo-600 text-white dark:bg-sky-500 dark:text-slate-950 font-semibold shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800/80',
+              ]}
+            >
+              <span class="font-mono text-[11px] opacity-80">{st.num}.</span>
+              <span>{st.label}</span>
+            </button>
+          ))
+        }
       </div>
-    </section>
+    </div>
+
+    <!-- Stage Panels (Zero Duplication, Focused One-Stage-at-a-Time) -->
+    <div class="min-h-[28rem]">
+      <div data-stage-panel="ejes">
+        <AxisMatrix moduleId={data.module_id} axes={data.axes} />
+      </div>
+
+      <div data-stage-panel="casos" class="hidden">
+        <EditorialCases sections={editorialSections} />
+      </div>
+
+      <div data-stage-panel="tradeoffs" class="hidden">
+        <TradeoffCards cards={data.tradeoff_cards} />
+      </div>
+
+      <div data-stage-panel="retos" class="hidden">
+        <ChallengeWorkbench
+          moduleId={data.module_id}
+          challenges={data.challenges}
+        />
+      </div>
+
+      <div data-stage-panel="fuentes" class="hidden">
+        <ReferencesList references={data.references} />
+      </div>
+    </div>
+
+    <!-- Guided Stage & Module Progression Footer -->
+    <nav
+      aria-label="Progresión del módulo"
+      class="pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-4"
+    >
+      <div class="flex items-center justify-between gap-3">
+        <button
+          id="stage-prev-btn"
+          type="button"
+          class="hidden px-4 py-2 rounded-xl text-xs sm:text-sm font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+        >
+          ← Etapa anterior
+        </button>
+        <div class="flex-1" />
+        <button
+          id="stage-next-btn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 transition-colors cursor-pointer"
+        >
+          Siguiente: Casos e Incidentes →
+        </button>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2 pt-2">
+        {prevModule ? (
+          <a
+            href={`/modules/${prevModule.module_id}`}
+            class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-indigo-400 dark:hover:border-sky-500/50 p-4 transition-colors"
+          >
+            <span class="block text-[11px] uppercase tracking-wider text-slate-400">
+              ← Módulo anterior
+            </span>
+            <span class="block text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
+              {prevModule.module_id} — {prevModule.title}
+            </span>
+          </a>
+        ) : (
+          <div />
+        )}
+
+        {nextModule && (
+          <a
+            href={`/modules/${nextModule.module_id}`}
+            class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-indigo-400 dark:hover:border-sky-500/50 p-4 text-right transition-colors"
+          >
+            <span class="block text-[11px] uppercase tracking-wider text-slate-400">
+              Siguiente módulo →
+            </span>
+            <span class="block text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
+              {nextModule.module_id} — {nextModule.title}
+            </span>
+          </a>
+        )}
+      </div>
+    </nav>
   </div>
 </BaseLayout>
+
+<script>
+  const ws = document.querySelector<HTMLElement>('[data-module-workspace]');
+  if (ws) {
+    const stageOrder = [
+      { id: 'ejes', label: 'Ejes L1–L3' },
+      { id: 'casos', label: 'Casos e Incidentes' },
+      { id: 'tradeoffs', label: 'Trade-offs' },
+      { id: 'retos', label: 'Laboratorio IA' },
+      { id: 'fuentes', label: 'Fuentes Primarias' },
+    ];
+
+    const tabs = Array.from(
+      ws.querySelectorAll<HTMLButtonElement>('[data-stage-tab]')
+    );
+    const panels = Array.from(
+      ws.querySelectorAll<HTMLElement>('[data-stage-panel]')
+    );
+    const prevBtn = document.getElementById('stage-prev-btn');
+    const nextBtn = document.getElementById('stage-next-btn');
+
+    const activeCls =
+      'shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer bg-indigo-600 text-white dark:bg-sky-500 dark:text-slate-950 shadow-xs';
+    const inactiveCls =
+      'shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800/80';
+
+    let currentIdx = 0;
+
+    const activateStage = (stageId: string, updateHash = true) => {
+      const idx = stageOrder.findIndex((s) => s.id === stageId);
+      currentIdx = idx >= 0 ? idx : 0;
+      const activeId = stageOrder[currentIdx].id;
+
+      for (const tab of tabs) {
+        const isCurrent = tab.dataset.stageTab === activeId;
+        tab.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+        tab.className = isCurrent ? activeCls : inactiveCls;
+      }
+      for (const panel of panels) {
+        panel.classList.toggle('hidden', panel.dataset.stagePanel !== activeId);
+      }
+
+      if (prevBtn) {
+        if (currentIdx > 0) {
+          prevBtn.classList.remove('hidden');
+          prevBtn.textContent = `← ${stageOrder[currentIdx - 1].label}`;
+        } else {
+          prevBtn.classList.add('hidden');
+        }
+      }
+      if (nextBtn) {
+        if (currentIdx < stageOrder.length - 1) {
+          nextBtn.classList.remove('hidden');
+          nextBtn.textContent = `Siguiente: ${stageOrder[currentIdx + 1].label} →`;
+        } else {
+          nextBtn.classList.add('hidden');
+        }
+      }
+
+      if (updateHash && window.location.hash !== `#${activeId}`) {
+        history.replaceState(null, '', `#${activeId}`);
+      }
+    };
+
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => {
+        activateStage(tab.dataset.stageTab || 'ejes');
+      });
+    }
+
+    prevBtn?.addEventListener('click', () => {
+      if (currentIdx > 0) {
+        activateStage(stageOrder[currentIdx - 1].id);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
+    nextBtn?.addEventListener('click', () => {
+      if (currentIdx < stageOrder.length - 1) {
+        activateStage(stageOrder[currentIdx + 1].id);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
+    const initialHash = window.location.hash.replace('#', '');
+    if (stageOrder.some((s) => s.id === initialHash)) {
+      activateStage(initialHash, false);
+    } else {
+      activateStage('ejes', false);
+    }
+  }
+</script>

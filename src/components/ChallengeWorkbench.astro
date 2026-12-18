@@ -18,110 +18,164 @@ const { moduleId, challenges } = Astro.props;
 
 <section
   aria-labelledby="challenges-heading"
-  class="space-y-4"
+  class="space-y-5"
   data-challenge-workbench
   data-module-id={moduleId}
 >
-  <div>
-    <h2 id="challenges-heading" class="text-xl font-semibold text-white">
-      Retos de validación (Post-Mortem y ADR)
-    </h2>
-    <p class="text-sm text-slate-400">
-      Redacta tu análisis o decisión arquitectónica, guárdalo en Firestore y solicita evaluación estructurada con Gemini (Functions v2).
-    </p>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 id="challenges-heading" class="text-xl font-bold text-slate-950 dark:text-white">
+        Laboratorio de Retos (Post-Mortem y ADR)
+      </h2>
+      <p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+        Selecciona un reto, usa el checklist de entregables como guía y solicita evaluación arquitectónica con Gemini.
+      </p>
+    </div>
+
+    <!-- Focused Challenge Selector Tabs -->
+    <div
+      class="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+      role="tablist"
+      aria-label="Selector de reto"
+    >
+      {
+        challenges.map((ch, idx) => (
+          <button
+            type="button"
+            role="tab"
+            data-challenge-tab={ch.challenge_id}
+            aria-selected={idx === 0 ? 'true' : 'false'}
+            class:list={[
+              'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer flex items-center gap-2',
+              idx === 0
+                ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-xs font-semibold'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200',
+            ]}
+          >
+            <span class="font-mono text-xs">{ch.challenge_id}</span>
+            <span>{ch.type === 'post-mortem' ? 'Post-Mortem' : 'ADR'}</span>
+          </button>
+        ))
+      }
+    </div>
   </div>
 
-  <div class="grid gap-5 lg:grid-cols-2">
-    {
-      challenges.map((ch) => (
-        <article
-          class="rounded-xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col justify-between gap-4"
-          data-challenge-card={ch.challenge_id}
-        >
+  <!-- Full-Width Split Workbench (1 focused challenge at a time) -->
+  {
+    challenges.map((ch, idx) => (
+      <article
+        data-challenge-card={ch.challenge_id}
+        class:list={[
+          'grid gap-6 lg:grid-cols-12 items-start',
+          idx !== 0 ? 'hidden' : '',
+        ]}
+      >
+        <!-- Left Panel (5 cols): Scenario & Interactive Deliverables Checklist -->
+        <div class="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-5">
           <div class="space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/30">
-                  {ch.challenge_id}
-                </span>
-                <span
-                  class:list={[
-                    'text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border',
-                    ch.type === 'post-mortem'
-                      ? 'bg-rose-500/15 text-rose-300 border-rose-400/30'
-                      : 'bg-indigo-500/15 text-indigo-300 border-indigo-400/30',
-                  ]}
-                >
-                  {ch.type === 'post-mortem' ? 'Post-Mortem' : 'ADR'}
-                </span>
-              </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30">
+                {ch.challenge_id}
+              </span>
+              <span class="text-xs font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                {ch.type === 'post-mortem' ? 'Post-Mortem' : 'ADR'}
+              </span>
               {ch.incident_id && (
-                <span class="font-mono text-[11px] text-amber-300 bg-amber-500/10 border border-amber-400/30 px-2 py-0.5 rounded">
+                <span class="font-mono text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 px-2 py-0.5 rounded-md">
                   {ch.incident_id}
                 </span>
               )}
             </div>
 
-            <h3 class="text-base font-semibold text-white">{ch.title}</h3>
-            <p class="text-xs text-slate-300 leading-relaxed">{ch.scenario}</p>
-
-            <div>
-              <h4 class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-1.5">
-                Entregables obligatorios
-              </h4>
-              <ul class="space-y-1.5 text-xs text-slate-200">
-                {ch.deliverables.map((d) => (
-                  <li class="flex items-start gap-2">
-                    <span class="text-emerald-400 mt-0.5">✓</span>
-                    <span>{d}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <h3 class="text-lg font-bold text-slate-950 dark:text-white leading-snug">
+              {ch.title}
+            </h3>
+            <p class="editorial-body text-slate-700 dark:text-slate-300">
+              {ch.scenario}
+            </p>
           </div>
 
-          <div class="space-y-3 pt-3 border-t border-slate-800">
-            <label class="block">
-              <span class="text-xs font-medium text-slate-300 block mb-1.5">
-                Tu borrador / solución ({ch.challenge_id})
-              </span>
-              <textarea
-                rows="5"
-                data-challenge-input
-                placeholder="Estructura tu respuesta cubriendo todos los entregables, fuentes primarias aplicables y trade-offs..."
-                class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none"
-              />
-            </label>
+          <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Checklist de entregables
+              </h4>
+              <span class="text-[11px] text-slate-400">Guía de autoverificación</span>
+            </div>
+            <ul class="space-y-2.5">
+              {ch.deliverables.map((d) => (
+                <li>
+                  <label class="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200 leading-relaxed cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      class="mt-1 h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 shrink-0"
+                    />
+                    <span>{d}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
+        <!-- Right Panel (7 cols): Spacious Editor + Rich AI Evaluation Output -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <label
+                for={`input-${ch.challenge_id}`}
+                class="text-sm font-bold text-slate-900 dark:text-white"
+              >
+                Tu análisis / propuesta arquitectónica
+              </label>
+              <span
+                data-char-count
+                class="font-mono text-xs text-slate-400"
+              >
+                0 caracteres
+              </span>
+            </div>
+
+            <textarea
+              id={`input-${ch.challenge_id}`}
+              rows="12"
+              data-challenge-input
+              placeholder="Redacta una respuesta estructurada:&#10;1. Diagnóstico o decisión principal&#10;2. Trade-offs explícitos (ganancias, costos y límites)&#10;3. Fuentes primarias (distinguiendo RFC vigente vs. IETF Draft) y plan operativo..."
+              class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 px-4 py-3 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 dark:focus:border-sky-400 focus:bg-white dark:focus:bg-slate-950 focus:outline-none"
+            />
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div class="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
                   data-save-btn
-                  class="px-3 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors cursor-pointer"
+                  class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
                 >
                   Guardar borrador
                 </button>
                 <button
                   type="button"
                   data-eval-btn
-                  class="px-3 py-1.5 rounded-md text-xs font-medium bg-sky-600 hover:bg-sky-500 text-white transition-colors cursor-pointer"
+                  class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 transition-colors cursor-pointer"
                 >
-                  Evaluar con IA
+                  Evaluar con IA (Gemini)
                 </button>
               </div>
-              <span data-status-msg class="text-[11px] text-slate-400" />
+              <span
+                data-status-msg
+                class="text-xs font-medium text-slate-500 dark:text-slate-400"
+              />
             </div>
-
-            <div
-              data-eval-output
-              class="hidden rounded-lg border border-slate-700 bg-slate-950/90 p-3.5 text-xs space-y-2"
-            />
           </div>
-        </article>
-      ))
-    }
-  </div>
+
+          <div
+            data-eval-output
+            class="hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-5 sm:p-6 space-y-4"
+          />
+        </div>
+      </article>
+    ))
+  }
 </section>
 
 <script>
@@ -135,9 +189,31 @@ const { moduleId, challenges } = Astro.props;
   const wb = document.querySelector<HTMLElement>('[data-challenge-workbench]');
   if (wb) {
     const moduleId = wb.dataset.moduleId || '';
+    const tabs = Array.from(
+      wb.querySelectorAll<HTMLButtonElement>('[data-challenge-tab]')
+    );
     const cards = Array.from(
       wb.querySelectorAll<HTMLElement>('[data-challenge-card]')
     );
+
+    const activeTabCls =
+      'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-2 bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-xs';
+    const inactiveTabCls =
+      'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200';
+
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => {
+        const targetId = tab.dataset.challengeTab;
+        for (const t of tabs) {
+          const active = t.dataset.challengeTab === targetId;
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+          t.className = active ? activeTabCls : inactiveTabCls;
+        }
+        for (const c of cards) {
+          c.classList.toggle('hidden', c.dataset.challengeCard !== targetId);
+        }
+      });
+    }
 
     const renderEvaluation = (
       container: HTMLElement,
@@ -146,52 +222,105 @@ const { moduleId, challenges } = Astro.props;
       container.classList.remove('hidden');
       container.innerHTML = '';
 
-      const header = document.createElement('div');
-      header.className = 'flex items-center justify-between gap-2 pb-2 border-b border-slate-800';
+      const top = document.createElement('div');
+      top.className = 'space-y-3 pb-4 border-b border-slate-200 dark:border-slate-800';
+
+      const headerRow = document.createElement('div');
+      headerRow.className = 'flex flex-wrap items-center justify-between gap-2';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'flex items-center gap-2';
       const title = document.createElement('span');
-      title.className = 'font-semibold text-sky-300';
-      title.textContent = evaluation.model
-        ? `Evaluación IA (${evaluation.model})`
-        : 'Evaluación IA';
+      title.className = 'text-sm font-bold text-slate-950 dark:text-white';
+      title.textContent = 'Evaluación Arquitectónica IA';
+      const modelBadge = document.createElement('span');
+      modelBadge.className =
+        'font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700';
+      modelBadge.textContent = evaluation.model || 'gemini';
+      titleWrap.append(title, modelBadge);
+
       const score = document.createElement('span');
-      score.className = 'font-mono font-bold text-emerald-300';
+      const scoreColor =
+        evaluation.score_0_100 >= 80
+          ? 'text-emerald-700 dark:text-emerald-300'
+          : evaluation.score_0_100 >= 60
+            ? 'text-amber-700 dark:text-amber-300'
+            : 'text-rose-700 dark:text-rose-300';
+      score.className = `font-mono text-lg font-bold ${scoreColor}`;
       score.textContent = `${evaluation.score_0_100} / 100`;
-      header.append(title, score);
-      container.append(header);
+
+      headerRow.append(titleWrap, score);
+
+      const barWrap = document.createElement('div');
+      barWrap.className = 'h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden';
+      const barFill = document.createElement('div');
+      barFill.className =
+        evaluation.score_0_100 >= 80
+          ? 'h-full rounded-full bg-emerald-500'
+          : evaluation.score_0_100 >= 60
+            ? 'h-full rounded-full bg-amber-500'
+            : 'h-full rounded-full bg-rose-500';
+      barFill.style.width = `${Math.max(0, Math.min(100, evaluation.score_0_100))}%`;
+      barWrap.append(barFill);
 
       const summary = document.createElement('p');
-      summary.className = 'text-slate-300 leading-relaxed';
+      summary.className = 'editorial-body text-slate-700 dark:text-slate-200';
       summary.textContent = evaluation.summary;
-      container.append(summary);
+
+      top.append(headerRow, barWrap, summary);
+      container.append(top);
 
       const appendList = (label: string, items: string[], color: string) => {
         if (!items?.length) return;
-        const h = document.createElement('div');
-        h.className = `font-semibold ${color} pt-1`;
+        const sec = document.createElement('div');
+        sec.className = 'space-y-1.5';
+        const h = document.createElement('h4');
+        h.className = `text-xs font-bold uppercase tracking-wider ${color}`;
         h.textContent = label;
         const ul = document.createElement('ul');
-        ul.className = 'list-disc pl-4 space-y-0.5 text-slate-300';
+        ul.className =
+          'list-disc pl-5 space-y-1.5 text-sm text-slate-700 dark:text-slate-300 leading-relaxed';
         for (const item of items) {
           const li = document.createElement('li');
           li.textContent = item;
           ul.append(li);
         }
-        container.append(h, ul);
+        sec.append(h, ul);
+        container.append(sec);
       };
 
-      appendList('Fortalezas', evaluation.strengths, 'text-emerald-300');
-      appendList('Brechas detectadas', evaluation.gaps, 'text-amber-300');
-      appendList('Próximos pasos', evaluation.next_steps, 'text-sky-300');
+      appendList(
+        'Fortalezas',
+        evaluation.strengths,
+        'text-emerald-700 dark:text-emerald-400'
+      );
+      appendList(
+        'Brechas detectadas',
+        evaluation.gaps,
+        'text-amber-700 dark:text-amber-400'
+      );
+      appendList(
+        'Verificación de gobernanza (Hito 1)',
+        evaluation.governance_checks,
+        'text-indigo-700 dark:text-sky-400'
+      );
+      appendList(
+        'Próximos pasos recomendados',
+        evaluation.next_steps,
+        'text-slate-700 dark:text-slate-300'
+      );
     };
 
     const hydrateCards = async () => {
       for (const card of cards) {
         const challengeId = card.dataset.challengeCard || '';
         const input = card.querySelector<HTMLTextAreaElement>('[data-challenge-input]');
+        const countEl = card.querySelector<HTMLElement>('[data-char-count]');
         const out = card.querySelector<HTMLElement>('[data-eval-output]');
         const saved = await loadChallengeSubmission(challengeId);
         if (saved && input) {
           input.value = saved.response_text || '';
+          if (countEl) countEl.textContent = `${input.value.length} caracteres`;
         }
         if (saved?.evaluation && out) {
           renderEvaluation(out, saved.evaluation);
@@ -202,10 +331,15 @@ const { moduleId, challenges } = Astro.props;
     for (const card of cards) {
       const challengeId = card.dataset.challengeCard || '';
       const input = card.querySelector<HTMLTextAreaElement>('[data-challenge-input]');
+      const countEl = card.querySelector<HTMLElement>('[data-char-count]');
       const saveBtn = card.querySelector<HTMLButtonElement>('[data-save-btn]');
       const evalBtn = card.querySelector<HTMLButtonElement>('[data-eval-btn]');
       const statusEl = card.querySelector<HTMLElement>('[data-status-msg]');
       const out = card.querySelector<HTMLElement>('[data-eval-output]');
+
+      input?.addEventListener('input', () => {
+        if (countEl) countEl.textContent = `${input.value.length} caracteres`;
+      });
 
       saveBtn?.addEventListener('click', async () => {
         const text = input?.value.trim() || '';
@@ -218,8 +352,8 @@ const { moduleId, challenges } = Astro.props;
           const res = await saveChallengeSubmission(moduleId, challengeId, text);
           if (statusEl) {
             statusEl.textContent = res.syncedToCloud
-              ? 'Guardado en Firestore'
-              : 'Guardado localmente';
+              ? 'Guardado en Firestore ✓'
+              : 'Guardado localmente ✓';
           }
         } catch (err) {
           if (statusEl) {
@@ -239,6 +373,7 @@ const { moduleId, challenges } = Astro.props;
         }
         if (statusEl) statusEl.textContent = 'Evaluando con Gemini...';
         evalBtn.setAttribute('disabled', 'true');
+        evalBtn.classList.add('opacity-60');
         try {
           const evaluation = await requestAiChallengeEvaluation({
             moduleId,
@@ -247,7 +382,7 @@ const { moduleId, challenges } = Astro.props;
           });
           await saveChallengeSubmission(moduleId, challengeId, text, evaluation);
           if (out) renderEvaluation(out, evaluation);
-          if (statusEl) statusEl.textContent = 'Evaluación completada';
+          if (statusEl) statusEl.textContent = 'Evaluación completada ✓';
         } catch (err) {
           if (statusEl) {
             statusEl.textContent =
@@ -255,13 +390,12 @@ const { moduleId, challenges } = Astro.props;
           }
         } finally {
           evalBtn.removeAttribute('disabled');
+          evalBtn.classList.remove('opacity-60');
         }
       });
     }
 
     hydrateCards();
-    window.addEventListener('sb:auth-changed', () => {
-      hydrateCards();
-    });
+    window.addEventListener('sb:auth-changed', () => hydrateCards());
   }
 </script>

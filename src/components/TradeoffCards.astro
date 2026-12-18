@@ -16,78 +16,86 @@ interface Props {
 const { cards } = Astro.props;
 ---
 
-<section aria-labelledby="tradeoffs-heading" class="space-y-4">
-  <div>
-    <h2 id="tradeoffs-heading" class="text-xl font-semibold text-white">
-      Tarjetas de Trade-offs
+<section aria-labelledby="tradeoffs-heading" class="space-y-5 max-w-4xl">
+  <div class="space-y-1">
+    <h2 id="tradeoffs-heading" class="text-xl font-bold text-slate-950 dark:text-white">
+      Tarjetas de Trade-offs Arquitectónicos
     </h2>
-    <p class="text-sm text-slate-400">
-      Decisiones arquitectónicas clave con ganancias, costos operativos y criterio de selección.
+    <p class="text-sm text-slate-600 dark:text-slate-400">
+      Contrasta ganancias reales, costos operativos asumidos y el criterio exacto de decisión.
     </p>
   </div>
 
-  <div class="grid gap-4 lg:grid-cols-3">
+  <div class="space-y-6">
     {
       cards.map((card) => (
-        <article class="rounded-xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col justify-between gap-4">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-mono text-xs px-2 py-0.5 rounded bg-violet-500/15 text-violet-300 border border-violet-400/30">
+        <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden">
+          <div class="p-5 sm:p-6 space-y-3 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30">
                 {card.card_id}
               </span>
+              <h3 class="text-lg font-bold text-slate-950 dark:text-white">
+                {card.title}
+              </h3>
             </div>
+            <p class="editorial-body text-slate-600 dark:text-slate-300">
+              {card.decision}
+            </p>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Opciones:
+              </span>
+              {card.options.map((opt) => (
+                <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700">
+                  {opt}
+                </span>
+              ))}
+            </div>
+          </div>
 
-            <h3 class="text-base font-semibold text-white leading-snug">
-              {card.title}
-            </h3>
-            <p class="text-xs text-slate-300 leading-relaxed">{card.decision}</p>
-
-            <div>
-              <h4 class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-1.5">
-                Opciones
+          <!-- Clean Side-by-Side Gains vs Costs (no heavy nested cards) -->
+          <div class="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
+            <div class="p-5 sm:p-6 space-y-2.5">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                + Ganancias
               </h4>
-              <ul class="space-y-1 text-xs text-slate-200">
-                {card.options.map((opt) => (
-                  <li class="flex items-start gap-1.5">
-                    <span class="text-sky-400 mt-0.5">•</span>
-                    <span>{opt}</span>
+              <ul class="space-y-2 text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                {card.gains.map((g) => (
+                  <li class="flex items-start gap-2">
+                    <span class="text-emerald-600 dark:text-emerald-400 font-bold mt-0.5">
+                      +
+                    </span>
+                    <span>{g}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div class="grid gap-2.5 pt-1">
-              <div class="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-2.5">
-                <h4 class="text-[11px] font-semibold text-emerald-300 mb-1">
-                  Ganancias
-                </h4>
-                <ul class="space-y-1 text-xs text-emerald-100/90">
-                  {card.gains.map((g) => (
-                    <li>+ {g}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div class="rounded-lg bg-rose-500/10 border border-rose-500/20 p-2.5">
-                <h4 class="text-[11px] font-semibold text-rose-300 mb-1">
-                  Costos y pérdidas
-                </h4>
-                <ul class="space-y-1 text-xs text-rose-100/90">
-                  {card.costs.map((c) => (
-                    <li>− {c}</li>
-                  ))}
-                </ul>
-              </div>
+            <div class="p-5 sm:p-6 space-y-2.5">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                − Costos y compromisos
+              </h4>
+              <ul class="space-y-2 text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                {card.costs.map((c) => (
+                  <li class="flex items-start gap-2">
+                    <span class="text-amber-600 dark:text-amber-400 font-bold mt-0.5">
+                      −
+                    </span>
+                    <span>{c}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
 
-          <div class="pt-3 border-t border-slate-800">
-            <h4 class="text-[11px] uppercase tracking-wider font-semibold text-sky-300 mb-1">
-              Cuándo elegir
-            </h4>
-            <p class="text-xs text-slate-300 leading-relaxed">
+          <div class="px-5 sm:px-6 py-4 bg-slate-50/90 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800">
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-sky-300">
+              Cuándo elegir:{' '}
+            </span>
+            <span class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
               {card.when_to_choose}
-            </p>
+            </span>
           </div>
         </article>
       ))

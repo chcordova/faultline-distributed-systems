@@ -1,0 +1,116 @@
+---
+import type { ParsedEditorialSections } from '../lib/content/parseEditorialSections';
+
+interface Props {
+  sections: ParsedEditorialSections;
+}
+
+const { sections } = Astro.props;
+---
+
+<div class="space-y-10 max-w-4xl">
+  <!-- 1. Casos de ingeniería en producción -->
+  <section aria-labelledby="cases-heading" class="space-y-4">
+    <div class="space-y-1">
+      <h2 id="cases-heading" class="text-xl font-bold text-slate-950 dark:text-white">
+        Casos de ingeniería en producción
+      </h2>
+      <p class="text-sm text-slate-600 dark:text-slate-400">
+        Decisiones reales a hiperescala. Las cifras reportadas corresponden estrictamente al perfil de carga y arquitectura de origen, nunca a garantías automáticas sin perfilado previo.
+      </p>
+    </div>
+
+    <div class="space-y-4">
+      {
+        sections.productionCases.map((item) => (
+          <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-2">
+            <h3 class="text-base font-bold text-indigo-700 dark:text-sky-300">
+              {item.title}
+            </h3>
+            <p
+              class="editorial-body text-slate-700 dark:text-slate-300"
+              set:html={item.bodyHtml}
+            />
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <!-- 2. Incidentes y post-mortems de referencia -->
+  <section aria-labelledby="incidents-heading" class="space-y-4">
+    <div class="space-y-1">
+      <h2 id="incidents-heading" class="text-xl font-bold text-slate-950 dark:text-white">
+        Incidentes y post-mortems exclusivos del módulo
+      </h2>
+      <p class="text-sm text-slate-600 dark:text-slate-400">
+        Cada identificador <code class="font-mono text-xs">INC-*</code> pertenece exclusivamente a este módulo (cero repetición en el programa).
+      </p>
+    </div>
+
+    <div class="space-y-3.5">
+      {
+        sections.incidents.map((inc) =>
+          inc.isContextNote ? (
+            <aside class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 p-4 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              <span class="font-semibold text-slate-800 dark:text-slate-200">
+                {inc.title}:{' '}
+              </span>
+              <span set:html={inc.bodyHtml} />
+            </aside>
+          ) : (
+            <article class="rounded-2xl border-l-4 border-l-amber-500 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-2.5">
+              <div class="flex flex-wrap items-center gap-2.5">
+                {inc.incidentId && (
+                  <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30">
+                    {inc.incidentId}
+                  </span>
+                )}
+                <h3 class="text-base font-bold text-slate-950 dark:text-white">
+                  {inc.title}
+                </h3>
+              </div>
+              <p
+                class="editorial-body text-slate-700 dark:text-slate-300"
+                set:html={inc.bodyHtml}
+              />
+            </article>
+          )
+        )
+      }
+    </div>
+  </section>
+
+  <!-- 3. Anti-patrones y trampas de nivel Senior -->
+  <section aria-labelledby="antipatterns-heading" class="space-y-4">
+    <div class="space-y-1">
+      <h2 id="antipatterns-heading" class="text-xl font-bold text-slate-950 dark:text-white">
+        Anti-patrones y trampas de nivel Senior
+      </h2>
+      <p class="text-sm text-slate-600 dark:text-slate-400">
+        Errores frecuentes en entrevistas de diseño y sistemas en producción que debes detectar de inmediato.
+      </p>
+    </div>
+
+    <div class="space-y-3">
+      {
+        sections.antipatterns.map((ap) => (
+          <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 flex items-start gap-4">
+            <span class="font-mono text-sm font-bold text-indigo-600 dark:text-sky-400 bg-indigo-50 dark:bg-sky-500/10 border border-indigo-200/80 dark:border-sky-500/30 rounded-lg px-2.5 py-1 shrink-0 mt-0.5">
+              {ap.number}
+            </span>
+            <div class="space-y-1.5 min-w-0">
+              <h3 class="text-base font-bold text-slate-950 dark:text-white">
+                {ap.title}
+              </h3>
+              <p
+                class="editorial-body text-slate-700 dark:text-slate-300"
+                set:html={ap.bodyHtml}
+              />
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+</div>

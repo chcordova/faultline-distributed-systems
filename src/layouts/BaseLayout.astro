@@ -1,19 +1,29 @@
 ---
+import { getCollection } from 'astro:content';
 import '../styles/global.css';
 
 interface Props {
   title: string;
   description?: string;
   activeModule?: string;
+  breadcrumb?: string;
 }
 
 const {
   title,
   description = 'Syllabus Booster: Arquitectura de Sistemas Distribuidos (M01–M06) — Fuentes primarias, niveles 1–3, trade-offs y retos PM/ADR.',
   activeModule,
+  breadcrumb,
 } = Astro.props;
 
-const navModules = ['M01', 'M02', 'M03', 'M04', 'M05', 'M06'];
+const allModules = (await getCollection('modules')).sort((a, b) =>
+  a.data.module_id.localeCompare(b.data.module_id)
+);
+
+const totalLevelsAll = allModules.reduce(
+  (sum, m) => sum + m.data.axes.length * 3,
+  0
+);
 ---
 
 <!doctype html>
@@ -23,85 +33,218 @@ const navModules = ['M01', 'M02', 'M03', 'M04', 'M05', 'M06'];
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <title>{title} | Syllabus Booster</title>
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('sb:theme');
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const theme = saved || (prefersDark ? 'dark' : 'light');
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch {}
+      })();
+    </script>
   </head>
-  <body class="min-h-screen flex flex-col">
-    <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        <a href="/" class="flex items-center gap-2.5 group shrink-0">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 border border-sky-400/40 text-sky-300 font-mono text-xs font-bold">
+  <body class="min-h-screen">
+    <!-- Mobile backdrop -->
+    <div
+      id="sidebar-backdrop"
+      class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs hidden lg:hidden"
+    />
+
+    <!-- Fixed Academy Sidebar -->
+    <aside
+      id="academy-sidebar"
+      aria-label="Navegación del curso"
+      class="fixed inset-y-0 left-0 z-50 w-72 -translate-x-full lg:translate-x-0 transition-transform duration-200 border-r border-slate-200 dark:border-slate-800/90 bg-white dark:bg-[#0F172A] flex flex-col"
+    >
+      <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800/80 shrink-0">
+        <a href="/" class="flex items-center gap-3 group">
+          <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 dark:bg-sky-500/20 text-white dark:text-sky-300 border border-indigo-700/20 dark:border-sky-400/40 font-mono text-xs font-bold shadow-xs">
             SB
           </span>
           <div class="leading-tight">
-            <span class="block text-sm font-semibold text-white group-hover:text-sky-300 transition-colors">
+            <span class="block text-sm font-bold tracking-tight text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-sky-300 transition-colors">
               Syllabus Booster
             </span>
-            <span class="block text-[11px] text-slate-400">
-              Arquitectura de Sistemas Distribuidos
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400">
+              Sistemas Distribuidos
             </span>
           </div>
         </a>
+        <button
+          id="sidebar-close-btn"
+          type="button"
+          aria-label="Cerrar menú"
+          class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
 
-        <nav aria-label="Módulos" class="hidden md:flex items-center gap-1">
+      <div class="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+        <div>
           <a
             href="/"
             class:list={[
-              'px-3 py-1.5 rounded-md text-xs font-medium transition-colors',
+              'flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors',
               !activeModule
-                ? 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
-                : 'text-slate-300 hover:bg-slate-800/80 hover:text-white',
+                ? 'bg-indigo-50 text-indigo-700 dark:bg-sky-500/15 dark:text-sky-200 font-semibold'
+                : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70',
             ]}
           >
-            Inicio
+            <span>Resumen del Programa</span>
+            <span
+              id="sidebar-global-pct"
+              class="font-mono text-xs text-slate-500 dark:text-slate-400"
+            >
+              0%
+            </span>
           </a>
-          {
-            navModules.map((modId) => (
-              <a
-                href={`/modules/${modId}`}
-                class:list={[
-                  'px-2.5 py-1.5 rounded-md text-xs font-mono font-medium transition-colors',
-                  activeModule === modId
-                    ? 'bg-sky-500/20 text-sky-200 border border-sky-400/30'
-                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-white',
-                ]}
-              >
-                {modId}
-              </a>
-            ))
-          }
-        </nav>
+        </div>
 
-        <div class="flex items-center gap-2" id="auth-bar">
+        <div class="space-y-1.5">
+          <div class="px-3 flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              Ruta Curricular (M01–M06)
+            </span>
+            <span class="text-[11px] font-mono text-slate-400" id="sidebar-global-count">
+              0/{totalLevelsAll}
+            </span>
+          </div>
+
+          <nav class="space-y-1">
+            {
+              allModules.map((mod) => {
+                const d = mod.data;
+                const isActive = activeModule === d.module_id;
+                return (
+                  <a
+                    href={`/modules/${d.module_id}`}
+                    data-sidebar-module={d.module_id}
+                    data-sidebar-axes={d.axes.map((a) => a.axis_id).join(',')}
+                    class:list={[
+                      'block px-3 py-2.5 rounded-xl transition-colors border',
+                      isActive
+                        ? 'bg-indigo-50/90 border-indigo-200 text-indigo-950 dark:bg-sky-500/15 dark:border-sky-400/30 dark:text-white'
+                        : 'border-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/60',
+                    ]}
+                  >
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <span
+                        class:list={[
+                          'font-mono text-[11px] font-bold px-1.5 py-0.5 rounded',
+                          isActive
+                            ? 'bg-indigo-600 text-white dark:bg-sky-500/30 dark:text-sky-200'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+                        ]}
+                      >
+                        {d.module_id}
+                      </span>
+                      <span
+                        data-sidebar-pct
+                        class="font-mono text-[11px] text-slate-500 dark:text-slate-400"
+                      >
+                        0%
+                      </span>
+                    </div>
+                    <div class="text-[13px] font-medium leading-snug line-clamp-2">
+                      {d.title}
+                    </div>
+                    <div class="mt-2 h-1 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        data-sidebar-bar
+                        class="h-full rounded-full bg-indigo-600 dark:bg-sky-400 transition-all duration-300"
+                        style="width: 0%"
+                      />
+                    </div>
+                  </a>
+                );
+              })
+            }
+          </nav>
+        </div>
+      </div>
+
+      <!-- Sidebar Auth & Environment Footer -->
+      <div class="p-3.5 border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/60 space-y-2.5 shrink-0">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-500 dark:text-slate-400">Sincronización</span>
           <span
             id="firebase-mode-pill"
-            class="hidden sm:inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium border border-slate-700 bg-slate-900 text-slate-400"
+            class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300"
           >
             Modo local
           </span>
+        </div>
+        <button
+          id="auth-action-btn"
+          type="button"
+          class="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 border border-slate-800 dark:border-slate-700 transition-colors cursor-pointer"
+        >
+          Conectar sesión
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Shell -->
+    <div class="lg:pl-72 min-h-screen flex flex-col">
+      <header class="sticky top-0 z-30 h-16 border-b border-slate-200/80 dark:border-slate-800/80 bg-[#FAF9F6]/90 dark:bg-[#0B1120]/90 backdrop-blur px-4 sm:px-8 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
           <button
-            id="auth-action-btn"
+            id="sidebar-open-btn"
             type="button"
-            class="px-3 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors cursor-pointer"
+            aria-label="Abrir navegación"
+            class="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
-            Conectar sesión
+            ☰
+          </button>
+          <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400 truncate">
+            <a href="/" class="hover:text-indigo-600 dark:hover:text-sky-300 transition-colors">
+              Inicio
+            </a>
+            {breadcrumb && (
+              <>
+                <span class="text-slate-300 dark:text-slate-700">/</span>
+                <span class="font-medium text-slate-900 dark:text-slate-100 truncate">
+                  {breadcrumb}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            id="theme-toggle-btn"
+            type="button"
+            aria-label="Cambiar tema claro u oscuro"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            <span id="theme-toggle-icon">◐</span>
+            <span id="theme-toggle-label" class="hidden sm:inline">Tema</span>
           </button>
         </div>
-      </div>
-    </header>
+      </header>
 
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <slot />
-    </main>
+      <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-8 py-8 sm:py-10">
+        <slot />
+      </main>
 
-    <footer class="border-t border-slate-800/80 bg-slate-950/80 mt-16">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-        <p>
-          Syllabus Booster: Arquitectura de Sistemas Distribuidos · Catálogo v1.0.0 · Gobernanza Hito 1–4
-        </p>
-        <p class="font-mono text-slate-500">
-          Astro 5 + MDX + Firebase (Auth · Firestore · Functions v2 · Hosting)
-        </p>
-      </div>
-    </footer>
+      <footer class="border-t border-slate-200/80 dark:border-slate-800/80 mt-12">
+        <div class="max-w-5xl mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <p>
+            Syllabus Booster · Arquitectura de Sistemas Distribuidos · Catálogo v1.0.0
+          </p>
+          <p class="font-mono text-[11px] text-slate-400 dark:text-slate-500">
+            Fuentes primarias · RFCs vigentes vs. IETF Drafts
+          </p>
+        </div>
+      </footer>
+    </div>
 
     <script>
       import {
@@ -110,47 +253,126 @@ const navModules = ['M01', 'M02', 'M03', 'M04', 'M05', 'M06'];
         signInWithGoogle,
         signOutUser,
       } from '../lib/firebase/client';
+      import { loadAllProgress } from '../lib/firebase/progress';
 
+      // Mobile drawer controls
+      const sidebar = document.getElementById('academy-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const openBtn = document.getElementById('sidebar-open-btn');
+      const closeBtn = document.getElementById('sidebar-close-btn');
+
+      const toggleDrawer = (open: boolean) => {
+        if (!sidebar || !backdrop) return;
+        sidebar.classList.toggle('-translate-x-full', !open);
+        backdrop.classList.toggle('hidden', !open);
+      };
+      openBtn?.addEventListener('click', () => toggleDrawer(true));
+      closeBtn?.addEventListener('click', () => toggleDrawer(false));
+      backdrop?.addEventListener('click', () => toggleDrawer(false));
+
+      // Theme toggle (Light / Dark)
+      const themeBtn = document.getElementById('theme-toggle-btn');
+      const themeIcon = document.getElementById('theme-toggle-icon');
+      const themeLabel = document.getElementById('theme-toggle-label');
+
+      const syncThemeLabel = () => {
+        const isDark = document.documentElement.classList.contains('dark');
+        if (themeIcon) themeIcon.textContent = isDark ? '☀' : '☾';
+        if (themeLabel) themeLabel.textContent = isDark ? 'Modo claro' : 'Modo oscuro';
+      };
+      syncThemeLabel();
+
+      themeBtn?.addEventListener('click', () => {
+        const nextDark = !document.documentElement.classList.contains('dark');
+        document.documentElement.classList.toggle('dark', nextDark);
+        try {
+          localStorage.setItem('sb:theme', nextDark ? 'dark' : 'light');
+        } catch {}
+        syncThemeLabel();
+      });
+
+      // Sidebar live progress hydration
+      const hydrateSidebarProgress = async () => {
+        const progress = await loadAllProgress();
+        const items = Array.from(
+          document.querySelectorAll<HTMLElement>('[data-sidebar-module]')
+        );
+        let globalDone = 0;
+        let globalTotal = 0;
+
+        for (const el of items) {
+          const axes = (el.dataset.sidebarAxes || '').split(',').filter(Boolean);
+          const total = axes.length * 3;
+          let done = 0;
+          for (const axisId of axes) {
+            const p = progress[axisId];
+            if (!p) continue;
+            if (p.level_1) done += 1;
+            if (p.level_2) done += 1;
+            if (p.level_3) done += 1;
+          }
+          globalDone += done;
+          globalTotal += total;
+
+          const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+          const pctEl = el.querySelector<HTMLElement>('[data-sidebar-pct]');
+          const barEl = el.querySelector<HTMLElement>('[data-sidebar-bar]');
+          if (pctEl) pctEl.textContent = `${pct}%`;
+          if (barEl) barEl.style.width = `${pct}%`;
+        }
+
+        const globalPct =
+          globalTotal > 0 ? Math.round((globalDone / globalTotal) * 100) : 0;
+        const gPctEl = document.getElementById('sidebar-global-pct');
+        const gCountEl = document.getElementById('sidebar-global-count');
+        if (gPctEl) gPctEl.textContent = `${globalPct}%`;
+        if (gCountEl) gCountEl.textContent = `${globalDone}/${globalTotal}`;
+      };
+
+      // Firebase Auth bar
       const pill = document.getElementById('firebase-mode-pill');
-      const btn = document.getElementById('auth-action-btn');
-
+      const authBtn = document.getElementById('auth-action-btn');
       const services = getFirebaseServices();
+
       if (!services) {
-        if (pill) {
-          pill.textContent = 'Modo offline (localStorage)';
+        if (pill) pill.textContent = 'Offline (local)';
+        if (authBtn) {
+          authBtn.textContent = 'Modo sin Firebase';
+          authBtn.setAttribute('disabled', 'true');
+          authBtn.classList.add('opacity-50', 'cursor-not-allowed');
         }
-        if (btn) {
-          btn.textContent = 'Sin Firebase';
-          btn.setAttribute('disabled', 'true');
-          btn.classList.add('opacity-60', 'cursor-not-allowed');
-        }
+        hydrateSidebarProgress();
       } else {
         if (pill && services.isEmulator) {
-          pill.textContent = 'Firebase Emulator';
-          pill.classList.remove('text-slate-400', 'border-slate-700');
-          pill.classList.add('text-amber-300', 'border-amber-500/40', 'bg-amber-500/10');
+          pill.textContent = 'Emulator';
+          pill.className =
+            'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300';
         } else if (pill) {
-          pill.textContent = 'Firebase Cloud';
-          pill.classList.remove('text-slate-400', 'border-slate-700');
-          pill.classList.add('text-emerald-300', 'border-emerald-500/40', 'bg-emerald-500/10');
+          pill.textContent = 'Cloud';
+          pill.className =
+            'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium border border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300';
         }
 
         let currentUser: unknown = null;
 
         onAuthChange((user) => {
           currentUser = user;
-          if (!btn) return;
-          if (user) {
-            btn.textContent = `Salir (${user.email?.split('@')[0] || 'usuario'})`;
-          } else {
-            btn.textContent = services.isEmulator
-              ? 'Entrar (Demo Emulator)'
-              : 'Iniciar sesión';
+          if (authBtn) {
+            authBtn.textContent = user
+              ? `Salir (${user.email?.split('@')[0] || 'usuario'})`
+              : services.isEmulator
+                ? 'Entrar (Demo Emulator)'
+                : 'Iniciar sesión con Google';
           }
-          window.dispatchEvent(new CustomEvent('sb:auth-changed', { detail: { uid: user?.uid ?? null } }));
+          window.dispatchEvent(
+            new CustomEvent('sb:auth-changed', {
+              detail: { uid: user?.uid ?? null },
+            })
+          );
+          hydrateSidebarProgress();
         });
 
-        btn?.addEventListener('click', async () => {
+        authBtn?.addEventListener('click', async () => {
           try {
             if (currentUser) {
               await signOutUser();
@@ -158,11 +380,14 @@ const navModules = ['M01', 'M02', 'M03', 'M04', 'M05', 'M06'];
               await signInWithGoogle();
             }
           } catch (err) {
-            const msg = err instanceof Error ? err.message : 'Error de autenticación';
-            alert(msg);
+            alert(err instanceof Error ? err.message : 'Error de autenticación');
           }
         });
       }
+
+      window.addEventListener('sb:progress-changed', () => {
+        hydrateSidebarProgress();
+      });
     </script>
   </body>
 </html>
