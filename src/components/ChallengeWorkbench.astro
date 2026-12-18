@@ -150,7 +150,9 @@ const { moduleId, challenges } = Astro.props;
       header.className = 'flex items-center justify-between gap-2 pb-2 border-b border-slate-800';
       const title = document.createElement('span');
       title.className = 'font-semibold text-sky-300';
-      title.textContent = 'Evaluación IA';
+      title.textContent = evaluation.model
+        ? `Evaluación IA (${evaluation.model})`
+        : 'Evaluación IA';
       const score = document.createElement('span');
       score.className = 'font-mono font-bold text-emerald-300';
       score.textContent = `${evaluation.score_0_100} / 100`;

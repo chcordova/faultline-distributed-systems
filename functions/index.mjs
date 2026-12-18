@@ -10,6 +10,13 @@ import { createEvaluateChallengeHandler } from './lib/evaluate-challenge.mjs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+if (process.env.FUNCTIONS_EMULATOR === 'true' && !process.env.GEMINI_API_KEY) {
+  const rootEnvPath = path.resolve(__dirname, '../.env');
+  if (fs.existsSync(rootEnvPath) && typeof process.loadEnvFile === 'function') {
+    process.loadEnvFile(rootEnvPath);
+  }
+}
+
 if (getApps().length === 0) {
   initializeApp();
 }
