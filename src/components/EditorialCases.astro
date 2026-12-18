@@ -16,7 +16,7 @@ const { sections } = Astro.props;
         Casos de ingeniería en producción
       </h2>
       <p class="text-sm text-slate-600 dark:text-slate-400">
-        Decisiones reales a hiperescala. Las cifras reportadas corresponden estrictamente al perfil de carga y arquitectura de origen, nunca a garantías automáticas sin perfilado previo.
+        Arquitecturas reales a hiperescala. Todas las métricas se presentan en su contexto de carga y nunca como garantía automática sin perfilar tu sistema.
       </p>
     </div>
 
@@ -37,14 +37,14 @@ const { sections } = Astro.props;
     </div>
   </section>
 
-  <!-- 2. Incidentes y post-mortems de referencia -->
+  <!-- 2. Incidentes y post-mortems reales -->
   <section aria-labelledby="incidents-heading" class="space-y-4">
     <div class="space-y-1">
       <h2 id="incidents-heading" class="text-xl font-bold text-slate-950 dark:text-white">
-        Incidentes y post-mortems exclusivos del módulo
+        Incidentes y post-mortems reales
       </h2>
       <p class="text-sm text-slate-600 dark:text-slate-400">
-        Cada identificador <code class="font-mono text-xs">INC-*</code> pertenece exclusivamente a este módulo (cero repetición en el programa).
+        Fallos documentados con evidencia oficial y causa raíz técnica verificada, asignados de forma única a este bloque.
       </p>
     </div>
 
@@ -60,15 +60,18 @@ const { sections } = Astro.props;
             </aside>
           ) : (
             <article class="rounded-2xl border-l-4 border-l-amber-500 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-2.5">
-              <div class="flex flex-wrap items-center gap-2.5">
-                {inc.incidentId && (
-                  <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30">
-                    {inc.incidentId}
-                  </span>
-                )}
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-base font-bold text-slate-950 dark:text-white">
                   {inc.title}
                 </h3>
+                {inc.incidentId && (
+                  <span
+                    class="font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                    title="Identificador canónico del incidente"
+                  >
+                    {inc.incidentId}
+                  </span>
+                )}
               </div>
               <p
                 class="editorial-body text-slate-700 dark:text-slate-300"
@@ -85,10 +88,10 @@ const { sections } = Astro.props;
   <section aria-labelledby="antipatterns-heading" class="space-y-4">
     <div class="space-y-1">
       <h2 id="antipatterns-heading" class="text-xl font-bold text-slate-950 dark:text-white">
-        Anti-patrones y trampas de nivel Senior
+        Trampas y anti-patrones frecuentes
       </h2>
       <p class="text-sm text-slate-600 dark:text-slate-400">
-        Errores frecuentes en entrevistas de diseño y sistemas en producción que debes detectar de inmediato.
+        Errores que suelen aparecer en producción y en revisiones de arquitectura Senior/Staff.
       </p>
     </div>
 

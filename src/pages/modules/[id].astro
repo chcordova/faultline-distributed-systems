@@ -6,51 +6,70 @@ import EditorialCases from '../../components/EditorialCases.astro';
 import ReferencesList from '../../components/ReferencesList.astro';
 import TradeoffCards from '../../components/TradeoffCards.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  estimateModuleMinutes,
+  formatModuleNumber,
+  linkifyCrossModuleNote,
+} from '../../lib/content/displayHelpers';
 import { parseEditorialSections } from '../../lib/content/parseEditorialSections';
 
 export async function getStaticPaths() {
   const modules = (await getCollection('modules')).sort((a, b) =>
     a.data.module_id.localeCompare(b.data.module_id)
   );
+  const titleMap: Record<string, string> = Object.fromEntries(
+    modules.map((m) => [m.data.module_id, m.data.title])
+  );
+
   return modules.map((entry, idx) => ({
     params: { id: entry.data.module_id },
     props: {
       entry,
+      titleMap,
       prevModule: idx > 0 ? modules[idx - 1].data : null,
       nextModule: idx < modules.length - 1 ? modules[idx + 1].data : null,
     },
   }));
 }
 
-const { entry, prevModule, nextModule } = Astro.props;
+const { entry, titleMap, prevModule, nextModule } = Astro.props;
 const { data } = entry;
+const moduleNum = formatModuleNumber(data.module_id);
+const estimatedMinutes = estimateModuleMinutes(
+  data.axes.length,
+  data.tradeoff_cards.length,
+  data.challenges.length
+);
 const editorialSections = parseEditorialSections(entry.body ?? '');
 
 const stages = [
-  { id: 'ejes', num: '1', label: 'Ejes L1–L3' },
+  { id: 'ejes', num: '1', label: 'Temario y Profundidad' },
   { id: 'casos', num: '2', label: 'Casos e Incidentes' },
-  { id: 'tradeoffs', num: '3', label: 'Trade-offs' },
+  { id: 'tradeoffs', num: '3', label: 'Decisiones (Trade-offs)' },
   { id: 'retos', num: '4', label: 'Laboratorio IA' },
   { id: 'fuentes', num: '5', label: 'Fuentes Primarias' },
 ] as const;
 ---
 
 <BaseLayout
-  title={`${data.module_id} — ${data.title}`}
+  title={`${moduleNum} · ${data.title}`}
   description={data.goal}
   activeModule={data.module_id}
-  breadcrumb={`${data.module_id} · ${data.title}`}
+  breadcrumb={`${moduleNum} · ${data.title}`}
 >
   <div class="space-y-8" data-module-workspace>
-    <!-- Compact Module Hero -->
+    <!-- Compact Human-First Module Hero -->
     <header class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-600 text-white dark:bg-sky-500/20 dark:text-sky-300 dark:border dark:border-sky-400/30">
-            {data.module_id}
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span
+            class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-600 text-white dark:bg-sky-500/20 dark:text-sky-300 dark:border dark:border-sky-400/30"
+            title={`Identificador canónico: ${data.module_id}`}
+          >
+            {moduleNum}
           </span>
-          <span class="font-mono text-[11px] uppercase px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-            {data.status}
+          <span class="text-xs text-slate-500 dark:text-slate-400">
+            ~{estimatedMinutes} min · {data.axes.length} temas · {data.tradeoff_cards.length} decisiones · {data.challenges.length} retos
           </span>
         </div>
 
@@ -74,15 +93,15 @@ const stages = [
         </p>
       </div>
 
-      <!-- Collapsible Scope Boundaries Accordion (keeps above-the-fold focused) -->
+      <!-- Collapsible Human-Language Scope Accordion with Cross-Module Links -->
       <details class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
         <summary class="px-4 py-3 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer flex items-center justify-between select-none list-none">
           <span class="flex items-center gap-2">
             <span class="text-indigo-600 dark:text-sky-400 font-semibold">
-              Fronteras del módulo
+              Alcance de este bloque
             </span>
             <span class="text-slate-400 text-xs">
-              ({data.scope_boundaries.in_scope.length} en alcance · {data.scope_boundaries.out_of_scope.length} fuera de alcance)
+              (qué dominarás aquí y qué se cubre en otros bloques)
             </span>
           </span>
           <span class="text-slate-400 group-open:rotate-180 transition-transform">
@@ -90,10 +109,10 @@ const stages = [
           </span>
         </summary>
 
-        <div class="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800 grid gap-4 md:grid-cols-2">
+        <div class="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800 grid gap-5 md:grid-cols-2">
           <div class="space-y-2">
             <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-              En alcance (in_scope)
+              Qué dominarás aquí
             </h2>
             <ul class="space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
               {data.scope_boundaries.in_scope.map((item) => (
@@ -107,13 +126,13 @@ const stages = [
 
           <div class="space-y-2">
             <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Fuera de alcance (out_of_scope)
+              Temas relacionados en otros bloques
             </h2>
             <ul class="space-y-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
               {data.scope_boundaries.out_of_scope.map((item) => (
                 <li class="flex items-start gap-2">
-                  <span class="text-slate-400 mt-1">○</span>
-                  <span>{item}</span>
+                  <span class="text-slate-400 mt-1">→</span>
+                  <span set:html={linkifyCrossModuleNote(item, titleMap)} />
                 </li>
               ))}
             </ul>
@@ -127,7 +146,7 @@ const stages = [
       <div
         class="flex items-center gap-1.5 overflow-x-auto pb-0.5"
         role="tablist"
-        aria-label="Etapas de aprendizaje del módulo"
+        aria-label="Etapas de aprendizaje del bloque"
       >
         {
           stages.map((st, idx) => (
@@ -177,9 +196,9 @@ const stages = [
       </div>
     </div>
 
-    <!-- Guided Stage & Module Progression Footer -->
+    <!-- Guided Stage & Block Progression Footer -->
     <nav
-      aria-label="Progresión del módulo"
+      aria-label="Progresión del bloque"
       class="pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-4"
     >
       <div class="flex items-center justify-between gap-3">
@@ -207,10 +226,10 @@ const stages = [
             class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-indigo-400 dark:hover:border-sky-500/50 p-4 transition-colors"
           >
             <span class="block text-[11px] uppercase tracking-wider text-slate-400">
-              ← Módulo anterior
+              ← Bloque anterior
             </span>
             <span class="block text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
-              {prevModule.module_id} — {prevModule.title}
+              {formatModuleNumber(prevModule.module_id)} · {prevModule.title}
             </span>
           </a>
         ) : (
@@ -223,10 +242,10 @@ const stages = [
             class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-indigo-400 dark:hover:border-sky-500/50 p-4 text-right transition-colors"
           >
             <span class="block text-[11px] uppercase tracking-wider text-slate-400">
-              Siguiente módulo →
+              Siguiente bloque →
             </span>
             <span class="block text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
-              {nextModule.module_id} — {nextModule.title}
+              {formatModuleNumber(nextModule.module_id)} · {nextModule.title}
             </span>
           </a>
         )}
@@ -239,9 +258,9 @@ const stages = [
   const ws = document.querySelector<HTMLElement>('[data-module-workspace]');
   if (ws) {
     const stageOrder = [
-      { id: 'ejes', label: 'Ejes L1–L3' },
+      { id: 'ejes', label: 'Temario y Profundidad' },
       { id: 'casos', label: 'Casos e Incidentes' },
-      { id: 'tradeoffs', label: 'Trade-offs' },
+      { id: 'tradeoffs', label: 'Decisiones (Trade-offs)' },
       { id: 'retos', label: 'Laboratorio IA' },
       { id: 'fuentes', label: 'Fuentes Primarias' },
     ];
@@ -318,11 +337,16 @@ const stages = [
       }
     });
 
-    const initialHash = window.location.hash.replace('#', '');
-    if (stageOrder.some((s) => s.id === initialHash)) {
-      activateStage(initialHash, false);
-    } else {
-      activateStage('ejes', false);
-    }
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace('#', '');
+      if (stageOrder.some((s) => s.id === hash)) {
+        activateStage(hash, false);
+      } else {
+        activateStage('ejes', false);
+      }
+    };
+
+    syncFromHash();
+    window.addEventListener('hashchange', syncFromHash);
   }
 </script>

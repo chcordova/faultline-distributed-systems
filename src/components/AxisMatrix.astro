@@ -1,4 +1,6 @@
 ---
+import { formatAxisNumber } from '../lib/content/displayHelpers';
+
 interface AxisItem {
   axis_id: string;
   title: string;
@@ -18,20 +20,23 @@ const levelMeta = [
   {
     key: 'level_1',
     num: '1',
-    short: 'Nivel 1 · Conceptual',
-    desc: 'Domina fundamentos, definiciones precisas y criterios de selección sin sobre-ingeniería.',
+    short: 'Fundamentos',
+    label: 'Fundamentos · Base y criterio de selección',
+    desc: 'Comprende qué resuelve cada mecanismo, evita confusiones conceptuales y reconoce cuándo aplicarlo sin sobre-ingeniería.',
   },
   {
     key: 'level_2',
     num: '2',
-    short: 'Nivel 2 · Implementación',
-    desc: 'Opera mecanismos reales y previene trampas sutiles de nivel Senior en producción.',
+    short: 'Práctica Senior',
+    label: 'Práctica Senior · Operación y trampas reales',
+    desc: 'Configura, opera y previene errores sutiles de producción en protocolos, motores de datos, cachés y orquestadores.',
   },
   {
     key: 'level_3',
     num: '3',
-    short: 'Nivel 3 · Diseño bajo Fallo',
-    desc: 'Argumenta trade-offs operativos y diseña ante fallos parciales, particiones y cascadas.',
+    short: 'Criterio Staff',
+    label: 'Criterio Staff · Trade-offs y diseño bajo fallo',
+    desc: 'Argumenta ganancias, costos operativos y diseña ante fallos parciales, particiones, lag y bucles metaestables.',
   },
 ] as const;
 ---
@@ -42,12 +47,12 @@ const levelMeta = [
   data-axis-matrix
   data-module-id={moduleId}
 >
-  <!-- Global Level Focus Switcher -->
+  <!-- Global Depth Selector (Fundamentos / Práctica Senior / Criterio Staff) -->
   <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 sm:p-5 space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 id="axes-heading" class="text-lg font-bold text-slate-950 dark:text-white">
-          Matriz progresiva por nivel
+          Profundidad de estudio
         </h2>
         <p id="active-level-desc" class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
           {levelMeta[0].desc}
@@ -58,14 +63,14 @@ const levelMeta = [
         id="module-progress-badge"
         class="font-mono text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30"
       >
-        0 / {axes.length * 3} niveles dominados
+        0 / {axes.length * 3} dominados
       </span>
     </div>
 
     <div
       class="flex flex-wrap items-center gap-2"
       role="tablist"
-      aria-label="Selector global de nivel de profundidad"
+      aria-label="Selector de profundidad"
     >
       {
         levelMeta.map((lvl, idx) => (
@@ -90,27 +95,30 @@ const levelMeta = [
         type="button"
         role="tab"
         data-global-level="all"
-        data-level-desc="Vista comparativa completa de los tres niveles de dominio en cada eje."
+        data-level-desc="Vista comparativa completa: Fundamentos, Práctica Senior y Criterio Staff lado a lado."
         aria-selected="false"
         class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium border transition-colors cursor-pointer bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-950/60 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800"
       >
-        Comparar L1–L3
+        Ver los 3
       </button>
     </div>
   </div>
 
-  <!-- Focused Axes List -->
+  <!-- Focused Topics List -->
   <div class="space-y-4">
     {
-      axes.map((axis) => (
+      axes.map((axis, idx) => (
         <article
           class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-4"
           data-axis-card={axis.axis_id}
         >
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div class="flex items-center gap-2.5">
-              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30">
-                {axis.axis_id}
+              <span
+                class="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30"
+                title={`Referencia curricular: ${axis.axis_id}`}
+              >
+                {formatAxisNumber(moduleId, idx)}
               </span>
               <h3 class="text-base sm:text-lg font-bold text-slate-950 dark:text-white">
                 {axis.title}
@@ -120,16 +128,16 @@ const levelMeta = [
               data-axis-done-count
               class="font-mono text-xs text-slate-500 dark:text-slate-400"
             >
-              0/3 niveles
+              0/3 dominados
             </span>
           </div>
 
           <div data-axis-grid class="grid gap-4">
             {
               [
-                { key: 'level_1', num: '1', label: 'Nivel 1 · Conceptual y Selección', text: axis.level_1 },
-                { key: 'level_2', num: '2', label: 'Nivel 2 · Implementación y Trampas', text: axis.level_2 },
-                { key: 'level_3', num: '3', label: 'Nivel 3 · Trade-offs bajo Fallo', text: axis.level_3 },
+                { key: 'level_1', num: '1', label: levelMeta[0].label, text: axis.level_1 },
+                { key: 'level_2', num: '2', label: levelMeta[1].label, text: axis.level_2 },
+                { key: 'level_3', num: '3', label: levelMeta[2].label, text: axis.level_3 },
               ].map((item) => (
                 <div
                   data-level-panel={item.num}
@@ -155,7 +163,7 @@ const levelMeta = [
                         data-level-key={item.key}
                         class="h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500"
                       />
-                      <span>Marcar nivel como dominado</span>
+                      <span>Marcar como dominado</span>
                     </label>
                     <span
                       data-level-saved-pill={item.key}
@@ -251,7 +259,7 @@ const levelMeta = [
         }
         const countEl = card.querySelector<HTMLElement>('[data-axis-done-count]');
         if (countEl) {
-          countEl.textContent = `${axisDone}/3 niveles`;
+          countEl.textContent = `${axisDone}/3 dominados`;
           countEl.className =
             axisDone === 3
               ? 'font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400'
@@ -259,7 +267,7 @@ const levelMeta = [
         }
       }
       if (progressBadge) {
-        progressBadge.textContent = `${completed} / ${totalLevels} niveles dominados`;
+        progressBadge.textContent = `${completed} / ${totalLevels} dominados`;
       }
       const headerProgressEl = document.getElementById('module-header-progress');
       if (headerProgressEl) {

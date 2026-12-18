@@ -19,32 +19,40 @@ const { cards } = Astro.props;
 <section aria-labelledby="tradeoffs-heading" class="space-y-5 max-w-4xl">
   <div class="space-y-1">
     <h2 id="tradeoffs-heading" class="text-xl font-bold text-slate-950 dark:text-white">
-      Tarjetas de Trade-offs Arquitectónicos
+      Decisiones de arquitectura y Trade-offs
     </h2>
     <p class="text-sm text-slate-600 dark:text-slate-400">
-      Contrasta ganancias reales, costos operativos asumidos y el criterio exacto de decisión.
+      En sistemas distribuidos no hay balas de plata: analiza qué ganas, qué pagas y cuándo conviene cada opción.
     </p>
   </div>
 
   <div class="space-y-6">
     {
-      cards.map((card) => (
+      cards.map((card, idx) => (
         <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 overflow-hidden">
           <div class="p-5 sm:p-6 space-y-3 border-b border-slate-100 dark:border-slate-800">
-            <div class="flex flex-wrap items-center gap-2.5">
-              <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30">
+                  Decisión {idx + 1}
+                </span>
+                <h3 class="text-lg font-bold text-slate-950 dark:text-white">
+                  {card.title}
+                </h3>
+              </div>
+              <span
+                class="font-mono text-[11px] text-slate-400"
+                title="Código canónico de tarjeta"
+              >
                 {card.card_id}
               </span>
-              <h3 class="text-lg font-bold text-slate-950 dark:text-white">
-                {card.title}
-              </h3>
             </div>
             <p class="editorial-body text-slate-600 dark:text-slate-300">
               {card.decision}
             </p>
             <div class="flex flex-wrap items-center gap-2 pt-1">
               <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Opciones:
+                Alternativas:
               </span>
               {card.options.map((opt) => (
                 <span class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700">
@@ -54,7 +62,7 @@ const { cards } = Astro.props;
             </div>
           </div>
 
-          <!-- Clean Side-by-Side Gains vs Costs (no heavy nested cards) -->
+          <!-- Clean Side-by-Side Gains vs Costs -->
           <div class="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800">
             <div class="p-5 sm:p-6 space-y-2.5">
               <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">

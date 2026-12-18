@@ -45,6 +45,8 @@ function getNormativeBadge(ref: ReferenceItem) {
   if (ref.source_type === 'ietf-draft' || ref.normative_status === 'draft') {
     return {
       label: 'IETF Draft · En evolución',
+      tooltip:
+        'Especificación borrador del IETF en evolución: todavía no es un estándar RFC cerrado.',
       classes:
         'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/40',
     };
@@ -52,13 +54,15 @@ function getNormativeBadge(ref: ReferenceItem) {
   if (ref.source_type === 'rfc' && ref.normative_status === 'standard') {
     return {
       label: 'RFC Vigente',
+      tooltip: 'Estándar publicado y vigente del IETF.',
       classes:
         'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/40',
     };
   }
   if (ref.source_type === 'official-spec' && ref.normative_status === 'standard') {
     return {
-      label: 'Spec Vigente',
+      label: 'Especificación Vigente',
+      tooltip: 'Especificación técnica oficial publicada y vigente.',
       classes:
         'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/40',
     };
@@ -66,12 +70,22 @@ function getNormativeBadge(ref: ReferenceItem) {
   if (ref.source_type === 'rfc') {
     return {
       label: `RFC · ${ref.normative_status}`,
+      tooltip: `Documento RFC publicado con estatus ${ref.normative_status}.`,
       classes:
         'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/40',
     };
   }
+  const typeLabelMap: Record<ReferenceItem['source_type'], string> = {
+    rfc: 'RFC',
+    'ietf-draft': 'IETF Draft',
+    paper: 'Paper',
+    'book-chapter': 'Libro canónico',
+    'engineering-blog': 'Ingeniería oficial',
+    'official-spec': 'Spec oficial',
+  };
   return {
-    label: ref.source_type,
+    label: typeLabelMap[ref.source_type],
+    tooltip: `Fuente primaria de tipo ${typeLabelMap[ref.source_type]}.`,
     classes:
       'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   };
@@ -93,10 +107,10 @@ const counts = {
 >
   <div class="space-y-1">
     <h2 id="references-heading" class="text-xl font-bold text-slate-950 dark:text-white">
-      Directorio de fuentes primarias
+      Fuentes primarias y estándares
     </h2>
     <p class="text-sm text-slate-600 dark:text-slate-400">
-      Solo literatura primaria verificada. Filtra por estatus normativo para distinguir estándares vigentes de borradores IETF en evolución.
+      Cada tema está respaldado en RFCs, <em>papers</em>, capítulos de libros canónicos y reportes oficiales de ingeniería —distinguiendo estándares vigentes de borradores IETF en evolución.
     </p>
   </div>
 
@@ -106,16 +120,16 @@ const counts = {
       {[
         { id: 'all', label: `Todas (${counts.all})` },
         ...(counts.standard > 0
-          ? [{ id: 'standard', label: `RFCs / Specs (${counts.standard})` }]
+          ? [{ id: 'standard', label: `Estándares vigentes (${counts.standard})` }]
           : []),
         ...(counts.draft > 0
-          ? [{ id: 'draft', label: `IETF Drafts (${counts.draft})` }]
+          ? [{ id: 'draft', label: `Borradores IETF (${counts.draft})` }]
           : []),
         ...(counts.academic > 0
           ? [{ id: 'academic', label: `Papers y Libros (${counts.academic})` }]
           : []),
         ...(counts.engineering > 0
-          ? [{ id: 'engineering', label: `Blogs oficiales (${counts.engineering})` }]
+          ? [{ id: 'engineering', label: `Ingeniería oficial (${counts.engineering})` }]
           : []),
       ].map((f, idx) => (
         <button
@@ -136,7 +150,7 @@ const counts = {
     <input
       type="search"
       data-ref-search
-      placeholder="Buscar RFC, autor o tema..."
+      placeholder="Filtrar por RFC, autor o tema..."
       class="w-full sm:w-64 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-indigo-500 dark:focus:border-sky-400 focus:outline-none"
     />
   </div>
@@ -156,21 +170,19 @@ const counts = {
           >
             <div class="space-y-1 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono text-xs font-bold text-indigo-700 dark:text-sky-300">
-                  {ref.id}
-                </span>
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                  {ref.title}
+                </h3>
                 <span
+                  title={badge.tooltip}
                   class:list={[
-                    'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium border',
+                    'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium border cursor-help',
                     badge.classes,
                   ]}
                 >
                   {badge.label}
                 </span>
               </div>
-              <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
-                {ref.title}
-              </h3>
               <p class="text-xs text-slate-500 dark:text-slate-400">
                 {ref.citation}
               </p>
@@ -183,7 +195,7 @@ const counts = {
                 rel="noopener noreferrer"
                 class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 dark:text-sky-300 bg-indigo-50 dark:bg-sky-500/10 hover:bg-indigo-100 dark:hover:bg-sky-500/20 border border-indigo-200/70 dark:border-sky-500/30 transition-colors self-start sm:self-center"
               >
-                Fuente ↗
+                Abrir fuente ↗
               </a>
             )}
           </article>

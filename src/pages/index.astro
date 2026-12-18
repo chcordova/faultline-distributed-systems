@@ -1,6 +1,11 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  estimateModuleMinutes,
+  formatAxisNumber,
+  formatModuleNumber,
+} from '../lib/content/displayHelpers';
 
 const modules = (await getCollection('modules')).sort((a, b) =>
   a.data.module_id.localeCompare(b.data.module_id)
@@ -25,38 +30,48 @@ const totalReferences = modules.reduce(
 );
 ---
 
-<BaseLayout title="Programa Curricular M01–M06">
+<BaseLayout title="Aprende Sistemas Distribuidos desde Fallos Reales">
   <div class="space-y-10">
     <!-- Hero + Continue Studying CTA -->
     <section class="grid gap-6 lg:grid-cols-12 items-start">
       <div class="lg:col-span-7 space-y-4">
         <div class="inline-flex items-center gap-2 rounded-full border border-indigo-200 dark:border-sky-500/30 bg-indigo-50 dark:bg-sky-500/10 px-3 py-1 text-xs font-medium text-indigo-700 dark:text-sky-300">
+          <span>FaultLine Studio</span>
+          <span class="opacity-40">·</span>
           <span>De Senior a Staff Architect</span>
-          <span class="opacity-40">·</span>
-          <span>Fuentes primarias</span>
-          <span class="opacity-40">·</span>
-          <span>RFCs vs. IETF Drafts</span>
         </div>
 
         <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white leading-tight">
-          Arquitectura de Sistemas Distribuidos
+          Aprende sistemas distribuidos desde fallos reales y decisiones de diseño
         </h1>
         <p class="editorial-body text-slate-600 dark:text-slate-300 max-w-2xl">
-          Recorrido progresivo en 6 módulos sin solapamientos: domina cada eje del Nivel 1 al Nivel 3, analiza incidentes reales a hiperescala, contrasta <em>trade-offs</em> y valida tu criterio con retos Post-Mortem y ADR evaluados por IA.
+          Domina la arquitectura de producción en 6 bloques progresivos —de <strong>Fundamentos</strong> a <strong>Práctica Senior</strong> y <strong>Criterio Staff</strong>—, analizando incidentes reales, contrastando <em>trade-offs</em> y resolviendo retos evaluados por IA.
         </p>
+
+        <!-- 1-Line Study Flow Orientation -->
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400 pt-1">
+          <span class="font-semibold text-slate-700 dark:text-slate-200">Cómo funciona:</span>
+          <span>1. Estudia por profundidad</span>
+          <span aria-hidden="true">→</span>
+          <span>2. Analiza incidentes reales</span>
+          <span aria-hidden="true">→</span>
+          <span>3. Contrasta decisiones</span>
+          <span aria-hidden="true">→</span>
+          <span>4. Practica en el laboratorio IA</span>
+        </div>
       </div>
 
       <!-- Smart Continue Studying Card -->
       <div class="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-6 shadow-xs space-y-4">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-sky-300">
-            Tu progreso global
+            Tu avance global
           </span>
           <span
             id="dashboard-global-badge"
             class="font-mono text-xs font-semibold text-slate-700 dark:text-slate-200"
           >
-            0 / {totalAxes * 3} niveles (0%)
+            0 / {totalAxes * 3} hitos (0%)
           </span>
         </div>
 
@@ -76,7 +91,7 @@ const totalReferences = modules.reduce(
             id="continue-module-title"
             class="text-sm font-semibold text-slate-900 dark:text-white"
           >
-            M01 — {modules[0]?.data.title}
+            01 · {modules[0]?.data.title}
           </div>
         </div>
 
@@ -85,23 +100,23 @@ const totalReferences = modules.reduce(
           href="/modules/M01"
           class="inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 transition-colors"
         >
-          <span id="continue-module-cta">Comenzar estudio</span>
+          <span id="continue-module-cta">Comenzar en 01</span>
           <span aria-hidden="true">→</span>
         </a>
       </div>
     </section>
 
-    <!-- Subtle Editorial Stats Strip -->
+    <!-- Editorial Stats Strip -->
     <section
-      aria-label="Métricas del currículo"
+      aria-label="Resumen del programa"
       class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-200 dark:bg-slate-800"
     >
       {[
-        { label: 'Módulos', value: modules.length },
-        { label: 'Ejes L1–L3', value: totalAxes },
-        { label: 'Trade-offs', value: totalCards },
-        { label: 'Retos PM / ADR', value: totalChallenges },
-        { label: 'Incidentes únicos', value: totalIncidents },
+        { label: 'Bloques', value: modules.length },
+        { label: 'Temas clave', value: totalAxes },
+        { label: 'Decisiones', value: totalCards },
+        { label: 'Retos con IA', value: totalChallenges },
+        { label: 'Incidentes reales', value: totalIncidents },
         { label: 'Fuentes primarias', value: totalReferences },
       ].map((kpi) => (
         <div class="bg-white dark:bg-slate-900/90 px-4 py-3.5">
@@ -115,26 +130,30 @@ const totalReferences = modules.reduce(
       ))}
     </section>
 
-    <!-- 2-Column Spacious Curriculum Roadmap -->
+    <!-- 2-Column Spacious Curriculum Roadmap (01–06) -->
     <section aria-labelledby="roadmap-heading" class="space-y-5">
-      <div class="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2
-            id="roadmap-heading"
-            class="text-xl font-bold tracking-tight text-slate-950 dark:text-white"
-          >
-            Ruta de Módulos (M01–M06)
-          </h2>
-          <p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Cada módulo organiza el aprendizaje en 5 etapas: Ejes L1–L3, Casos e Incidentes, Trade-offs, Laboratorio IA y Fuentes Primarias.
-          </p>
-        </div>
+      <div>
+        <h2
+          id="roadmap-heading"
+          class="text-xl font-bold tracking-tight text-slate-950 dark:text-white"
+        >
+          Ruta de Aprendizaje (01–06)
+        </h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+          Elige un bloque para explorar sus temas por profundidad, incidentes reales, decisiones de arquitectura y laboratorio práctico.
+        </p>
       </div>
 
       <div class="grid gap-5 md:grid-cols-2">
         {
           modules.map((mod) => {
             const d = mod.data;
+            const num = formatModuleNumber(d.module_id);
+            const mins = estimateModuleMinutes(
+              d.axes.length,
+              d.tradeoff_cards.length,
+              d.challenges.length
+            );
             const draftCount = d.references.filter(
               (r) => r.source_type === 'ietf-draft'
             ).length;
@@ -142,7 +161,8 @@ const totalReferences = modules.reduce(
               <a
                 href={`/modules/${d.module_id}`}
                 data-module-card={d.module_id}
-                data-module-title={`${d.module_id} — ${d.title}`}
+                data-module-num={num}
+                data-module-title={`${num} · ${d.title}`}
                 data-axis-ids={d.axes.map((a) => a.axis_id).join(',')}
                 class="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:border-indigo-400 dark:hover:border-sky-500/60 hover:shadow-md dark:hover:bg-slate-900 p-6 flex flex-col justify-between gap-5 transition-all"
               >
@@ -150,11 +170,17 @@ const totalReferences = modules.reduce(
                   <div class="flex items-center justify-between gap-2 flex-wrap">
                     <div class="flex items-center gap-2">
                       <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30">
-                        {d.module_id}
+                        {num}
+                      </span>
+                      <span class="text-xs text-slate-500 dark:text-slate-400">
+                        ~{mins} min
                       </span>
                       {draftCount > 0 && (
-                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30">
-                          {draftCount} IETF Draft{draftCount > 1 ? 's' : ''}
+                        <span
+                          class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/30"
+                          title="Incluye especificaciones IETF en borrador que aún no son estándares RFC cerrados"
+                        >
+                          {draftCount} borrador{draftCount > 1 ? 'es' : ''} IETF
                         </span>
                       )}
                     </div>
@@ -162,7 +188,7 @@ const totalReferences = modules.reduce(
                       data-module-status-pill
                       class="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400"
                     >
-                      0% dominado
+                      0%
                     </span>
                   </div>
 
@@ -175,11 +201,11 @@ const totalReferences = modules.reduce(
                     </p>
                   </div>
 
-                  <ul class="space-y-1 pt-1">
-                    {d.axes.map((ax) => (
+                  <ul class="space-y-1.5 pt-1">
+                    {d.axes.map((ax, idx) => (
                       <li class="flex items-baseline gap-2 text-xs text-slate-600 dark:text-slate-400">
                         <span class="font-mono text-[11px] text-indigo-600 dark:text-sky-400 shrink-0">
-                          {ax.axis_id}
+                          {formatAxisNumber(d.module_id, idx)}
                         </span>
                         <span class="truncate">{ax.title}</span>
                       </li>
@@ -196,11 +222,11 @@ const totalReferences = modules.reduce(
                     />
                   </div>
                   <div class="flex items-center justify-between text-xs">
-                    <span class="text-slate-500 dark:text-slate-400 font-mono">
-                      {d.tradeoff_cards.length} Trade-offs · {d.challenges.length} Retos · {d.incidents?.length ?? 0} Incidentes
+                    <span class="text-slate-500 dark:text-slate-400">
+                      {d.axes.length} temas · {d.tradeoff_cards.length} decisiones · {d.challenges.length} retos
                     </span>
                     <span class="font-semibold text-indigo-600 dark:text-sky-300 group-hover:translate-x-0.5 transition-transform">
-                      Abrir →
+                      Explorar →
                     </span>
                   </div>
                 </div>
@@ -223,10 +249,16 @@ const totalReferences = modules.reduce(
     );
     let globalDone = 0;
     let globalTotal = 0;
-    let nextIncomplete: { id: string; title: string; done: number } | null = null;
+    let nextIncomplete: {
+      id: string;
+      num: string;
+      title: string;
+      done: number;
+    } | null = null;
 
     for (const card of cards) {
       const moduleId = card.dataset.moduleCard || '';
+      const moduleNum = card.dataset.moduleNum || '';
       const moduleTitle = card.dataset.moduleTitle || moduleId;
       const axisIds = (card.dataset.axisIds || '').split(',').filter(Boolean);
       const total = axisIds.length * 3;
@@ -243,13 +275,13 @@ const totalReferences = modules.reduce(
 
       const pct = total > 0 ? Math.round((done / total) * 100) : 0;
       if (!nextIncomplete && done < total) {
-        nextIncomplete = { id: moduleId, title: moduleTitle, done };
+        nextIncomplete = { id: moduleId, num: moduleNum, title: moduleTitle, done };
       }
 
       const pillEl = card.querySelector<HTMLElement>('[data-module-status-pill]');
       const barEl = card.querySelector<HTMLElement>('[data-module-bar]');
       if (pillEl) {
-        pillEl.textContent = pct === 100 ? 'Completado ✓' : `${pct}% dominado`;
+        pillEl.textContent = pct === 100 ? 'Completado ✓' : `${pct}%`;
         if (pct === 100) {
           pillEl.className =
             'font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400';
@@ -263,7 +295,7 @@ const totalReferences = modules.reduce(
     const badgeEl = document.getElementById('dashboard-global-badge');
     const barEl = document.getElementById('dashboard-global-bar');
     if (badgeEl) {
-      badgeEl.textContent = `${globalDone} / ${globalTotal} niveles (${globalPct}%)`;
+      badgeEl.textContent = `${globalDone} / ${globalTotal} hitos (${globalPct}%)`;
     }
     if (barEl) barEl.style.width = `${globalPct}%`;
 
@@ -278,11 +310,13 @@ const totalReferences = modules.reduce(
       if (linkEl) linkEl.href = `/modules/${nextIncomplete.id}`;
       if (ctaEl) {
         ctaEl.textContent =
-          globalDone > 0 ? `Continuar en ${nextIncomplete.id}` : 'Comenzar en M01';
+          globalDone > 0
+            ? `Continuar en ${nextIncomplete.num}`
+            : `Comenzar en ${nextIncomplete.num}`;
       }
     } else if (globalTotal > 0) {
-      if (titleEl) titleEl.textContent = 'Todos los módulos M01–M06 dominados';
-      if (ctaEl) ctaEl.textContent = 'Repasar desde M01';
+      if (titleEl) titleEl.textContent = 'Todos los bloques completados';
+      if (ctaEl) ctaEl.textContent = 'Repasar desde 01';
     }
   };
 

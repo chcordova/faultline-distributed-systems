@@ -25,18 +25,18 @@ const { moduleId, challenges } = Astro.props;
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h2 id="challenges-heading" class="text-xl font-bold text-slate-950 dark:text-white">
-        Laboratorio de Retos (Post-Mortem y ADR)
+        Laboratorio de Práctica con IA
       </h2>
       <p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-        Selecciona un reto, usa el checklist de entregables como guía y solicita evaluación arquitectónica con Gemini.
+        Pon a prueba tu criterio redactando un diagnóstico <strong>Post-Mortem</strong> o un <strong>ADR</strong> (<em>Architecture Decision Record</em>).
       </p>
     </div>
 
-    <!-- Focused Challenge Selector Tabs -->
+    <!-- Human-First Challenge Selector Tabs -->
     <div
       class="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
       role="tablist"
-      aria-label="Selector de reto"
+      aria-label="Selector de reto práctico"
     >
       {
         challenges.map((ch, idx) => (
@@ -45,19 +45,40 @@ const { moduleId, challenges } = Astro.props;
             role="tab"
             data-challenge-tab={ch.challenge_id}
             aria-selected={idx === 0 ? 'true' : 'false'}
+            title={
+              ch.type === 'post-mortem'
+                ? 'Análisis de causa raíz, mitigaciones y plan de recuperación tras un incidente real'
+                : 'Architecture Decision Record: registro formal de contexto, alternativas, trade-offs y decisión'
+            }
             class:list={[
-              'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer flex items-center gap-2',
+              'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer',
               idx === 0
                 ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-xs font-semibold'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200',
             ]}
           >
-            <span class="font-mono text-xs">{ch.challenge_id}</span>
-            <span>{ch.type === 'post-mortem' ? 'Post-Mortem' : 'ADR'}</span>
+            {ch.type === 'post-mortem' ? 'Reto Post-Mortem' : 'Reto ADR'}
           </button>
         ))
       }
     </div>
+  </div>
+
+  <!-- Friendly inline Sign-In prompt when logged out (prevents surprise error on Evaluate click) -->
+  <div
+    id="challenge-auth-banner"
+    class="hidden rounded-xl border border-indigo-200 dark:border-sky-500/30 bg-indigo-50/70 dark:bg-sky-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm"
+  >
+    <p class="text-indigo-950 dark:text-sky-100">
+      Estás trabajando en borrador local. <strong>Inicia sesión</strong> para sincronizar tus entregas en la nube y activar la evaluación con Gemini.
+    </p>
+    <button
+      id="challenge-inline-signin-btn"
+      type="button"
+      class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 transition-colors cursor-pointer shrink-0"
+    >
+      Iniciar sesión ahora
+    </button>
   </div>
 
   <!-- Full-Width Split Workbench (1 focused challenge at a time) -->
@@ -70,21 +91,28 @@ const { moduleId, challenges } = Astro.props;
           idx !== 0 ? 'hidden' : '',
         ]}
       >
-        <!-- Left Panel (5 cols): Scenario & Interactive Deliverables Checklist -->
+        <!-- Left Panel (5 cols): Scenario & Persisted Deliverables Checklist -->
         <div class="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 sm:p-6 space-y-5">
           <div class="space-y-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-400/30">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span
+                class="text-xs font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-sky-500/15 text-indigo-700 dark:text-sky-300 border border-indigo-200 dark:border-sky-400/30"
+                title={
+                  ch.type === 'adr'
+                    ? 'Architecture Decision Record: documento breve que justifica una decisión de arquitectura y sus consecuencias'
+                    : 'Análisis técnico post-incidente centrado en causa raíz, mitigación y prevención'
+                }
+              >
+                {ch.type === 'post-mortem'
+                  ? 'Post-Mortem'
+                  : 'ADR · Decisión de Arquitectura'}
+              </span>
+              <span
+                class="font-mono text-[11px] text-slate-400"
+                title="Código canónico del reto"
+              >
                 {ch.challenge_id}
               </span>
-              <span class="text-xs font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-                {ch.type === 'post-mortem' ? 'Post-Mortem' : 'ADR'}
-              </span>
-              {ch.incident_id && (
-                <span class="font-mono text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-400/30 px-2 py-0.5 rounded-md">
-                  {ch.incident_id}
-                </span>
-              )}
             </div>
 
             <h3 class="text-lg font-bold text-slate-950 dark:text-white leading-snug">
@@ -93,6 +121,15 @@ const { moduleId, challenges } = Astro.props;
             <p class="editorial-body text-slate-700 dark:text-slate-300">
               {ch.scenario}
             </p>
+
+            {ch.incident_id && (
+              <div class="text-xs text-slate-500 dark:text-slate-400 pt-1">
+                Basado en incidente real:{' '}
+                <span class="font-mono text-[11px] text-amber-800 dark:text-amber-300">
+                  {ch.incident_id}
+                </span>
+              </div>
+            )}
           </div>
 
           <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
@@ -100,14 +137,15 @@ const { moduleId, challenges } = Astro.props;
               <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Checklist de entregables
               </h4>
-              <span class="text-[11px] text-slate-400">Guía de autoverificación</span>
+              <span class="text-[11px] text-slate-400">Se guarda automáticamente</span>
             </div>
             <ul class="space-y-2.5">
-              {ch.deliverables.map((d) => (
+              {ch.deliverables.map((d, dIdx) => (
                 <li>
                   <label class="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200 leading-relaxed cursor-pointer select-none">
                     <input
                       type="checkbox"
+                      data-deliverable-check={`${ch.challenge_id}:${dIdx}`}
                       class="mt-1 h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 shrink-0"
                     />
                     <span>{d}</span>
@@ -128,10 +166,7 @@ const { moduleId, challenges } = Astro.props;
               >
                 Tu análisis / propuesta arquitectónica
               </label>
-              <span
-                data-char-count
-                class="font-mono text-xs text-slate-400"
-              >
+              <span data-char-count class="font-mono text-xs text-slate-400">
                 0 caracteres
               </span>
             </div>
@@ -140,7 +175,7 @@ const { moduleId, challenges } = Astro.props;
               id={`input-${ch.challenge_id}`}
               rows="12"
               data-challenge-input
-              placeholder="Redacta una respuesta estructurada:&#10;1. Diagnóstico o decisión principal&#10;2. Trade-offs explícitos (ganancias, costos y límites)&#10;3. Fuentes primarias (distinguiendo RFC vigente vs. IETF Draft) y plan operativo..."
+              placeholder="Redacta una respuesta estructurada:&#10;1. Diagnóstico o decisión principal&#10;2. Trade-offs explícitos (ganancias, costos y límites)&#10;3. Fuentes primarias (distinguiendo RFC vigente vs. borrador IETF) y plan operativo..."
               class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 px-4 py-3 text-sm leading-relaxed text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-indigo-500 dark:focus:border-sky-400 focus:bg-white dark:focus:bg-slate-950 focus:outline-none"
             />
 
@@ -179,12 +214,30 @@ const { moduleId, challenges } = Astro.props;
 </section>
 
 <script>
+  import { getFirebaseServices } from '../lib/firebase/client';
   import {
     loadChallengeSubmission,
     requestAiChallengeEvaluation,
     saveChallengeSubmission,
     type ChallengeEvaluation,
   } from '../lib/firebase/progress';
+
+  const CHECKLIST_STORAGE_KEY = 'sb:checklist:v1';
+
+  function readChecklist(): Record<string, boolean> {
+    try {
+      const raw = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writeChecklist(map: Record<string, boolean>): void {
+    try {
+      localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(map));
+    } catch {}
+  }
 
   const wb = document.querySelector<HTMLElement>('[data-challenge-workbench]');
   if (wb) {
@@ -195,11 +248,29 @@ const { moduleId, challenges } = Astro.props;
     const cards = Array.from(
       wb.querySelectorAll<HTMLElement>('[data-challenge-card]')
     );
+    const authBanner = document.getElementById('challenge-auth-banner');
+    const inlineSignInBtn = document.getElementById(
+      'challenge-inline-signin-btn'
+    );
+
+    const updateAuthBanner = (isSignedIn: boolean) => {
+      const services = getFirebaseServices();
+      if (!authBanner) return;
+      const show = Boolean(services) && !isSignedIn;
+      authBanner.classList.toggle('hidden', !show);
+    };
+
+    inlineSignInBtn?.addEventListener('click', () => {
+      window.dispatchEvent(new CustomEvent('sb:request-signin'));
+    });
+
+    const initialServices = getFirebaseServices();
+    updateAuthBanner(Boolean(initialServices?.auth.currentUser));
 
     const activeTabCls =
-      'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-2 bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-xs';
+      'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-xs';
     const inactiveTabCls =
-      'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200';
+      'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200';
 
     for (const tab of tabs) {
       tab.addEventListener('click', () => {
@@ -212,6 +283,21 @@ const { moduleId, challenges } = Astro.props;
         for (const c of cards) {
           c.classList.toggle('hidden', c.dataset.challengeCard !== targetId);
         }
+      });
+    }
+
+    // Hydrate persisted deliverable checklists
+    const savedChecks = readChecklist();
+    const deliverableInputs = Array.from(
+      wb.querySelectorAll<HTMLInputElement>('input[data-deliverable-check]')
+    );
+    for (const cb of deliverableInputs) {
+      const key = cb.dataset.deliverableCheck || '';
+      cb.checked = Boolean(savedChecks[key]);
+      cb.addEventListener('change', () => {
+        const current = readChecklist();
+        current[key] = cb.checked;
+        writeChecklist(current);
       });
     }
 
@@ -252,7 +338,8 @@ const { moduleId, challenges } = Astro.props;
       headerRow.append(titleWrap, score);
 
       const barWrap = document.createElement('div');
-      barWrap.className = 'h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden';
+      barWrap.className =
+        'h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden';
       const barFill = document.createElement('div');
       barFill.className =
         evaluation.score_0_100 >= 80
@@ -300,7 +387,7 @@ const { moduleId, challenges } = Astro.props;
         'text-amber-700 dark:text-amber-400'
       );
       appendList(
-        'Verificación de gobernanza (Hito 1)',
+        'Rigor técnico y fuentes primarias',
         evaluation.governance_checks,
         'text-indigo-700 dark:text-sky-400'
       );
@@ -314,7 +401,9 @@ const { moduleId, challenges } = Astro.props;
     const hydrateCards = async () => {
       for (const card of cards) {
         const challengeId = card.dataset.challengeCard || '';
-        const input = card.querySelector<HTMLTextAreaElement>('[data-challenge-input]');
+        const input = card.querySelector<HTMLTextAreaElement>(
+          '[data-challenge-input]'
+        );
         const countEl = card.querySelector<HTMLElement>('[data-char-count]');
         const out = card.querySelector<HTMLElement>('[data-eval-output]');
         const saved = await loadChallengeSubmission(challengeId);
@@ -330,7 +419,9 @@ const { moduleId, challenges } = Astro.props;
 
     for (const card of cards) {
       const challengeId = card.dataset.challengeCard || '';
-      const input = card.querySelector<HTMLTextAreaElement>('[data-challenge-input]');
+      const input = card.querySelector<HTMLTextAreaElement>(
+        '[data-challenge-input]'
+      );
       const countEl = card.querySelector<HTMLElement>('[data-char-count]');
       const saveBtn = card.querySelector<HTMLButtonElement>('[data-save-btn]');
       const evalBtn = card.querySelector<HTMLButtonElement>('[data-eval-btn]');
@@ -344,7 +435,9 @@ const { moduleId, challenges } = Astro.props;
       saveBtn?.addEventListener('click', async () => {
         const text = input?.value.trim() || '';
         if (!text) {
-          if (statusEl) statusEl.textContent = 'Escribe una respuesta antes de guardar.';
+          if (statusEl) {
+            statusEl.textContent = 'Escribe una respuesta antes de guardar.';
+          }
           return;
         }
         if (statusEl) statusEl.textContent = 'Guardando...';
@@ -352,8 +445,8 @@ const { moduleId, challenges } = Astro.props;
           const res = await saveChallengeSubmission(moduleId, challengeId, text);
           if (statusEl) {
             statusEl.textContent = res.syncedToCloud
-              ? 'Guardado en Firestore ✓'
-              : 'Guardado localmente ✓';
+              ? 'Sincronizado en la nube ✓'
+              : 'Guardado en este navegador ✓';
           }
         } catch (err) {
           if (statusEl) {
@@ -396,6 +489,10 @@ const { moduleId, challenges } = Astro.props;
     }
 
     hydrateCards();
-    window.addEventListener('sb:auth-changed', () => hydrateCards());
+    window.addEventListener('sb:auth-changed', (ev) => {
+      const detail = (ev as CustomEvent<{ isSignedIn?: boolean }>).detail;
+      updateAuthBanner(Boolean(detail?.isSignedIn));
+      hydrateCards();
+    });
   }
 </script>
