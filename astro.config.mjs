@@ -3,6 +3,7 @@ import mdx from '@astrojs/mdx';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
+  site: 'https://faultline-studio.web.app',
   output: 'static',
   integrations: [mdx()],
   vite: {
